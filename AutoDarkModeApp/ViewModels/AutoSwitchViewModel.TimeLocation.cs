@@ -10,10 +10,6 @@ public partial class AutoSwitchViewModel : ObservableRecipient
     [ObservableProperty]
     public partial bool IsNoLocationAccessInfoBarOpen { get; set; }
 
-    // Whether the selected mode gets the location from the Windows location service
-    private bool UsesLocationService => SelectedTriggerMode == SwitchTriggerMode.LocationTimes
-        || (SelectedTriggerMode == SwitchTriggerMode.AmbientLight && SelectedAmbientLightSource == AmbientLightSource.Weather && WeatherUseLocationService);
-
     [ObservableProperty]
     public partial string? LocationBlockText { get; set; }
 
@@ -38,29 +34,10 @@ public partial class AutoSwitchViewModel : ObservableRecipient
     [RelayCommand]
     private void SaveCoordinates()
     {
-        if (double.TryParse(LatValue!.Replace(",", "."), NumberStyles.Any, CultureInfo.InvariantCulture, out double lat))
-        {
-            if (lat > 90) lat = 90.000000;
-            if (lat < -90) lat = -90.000000;
-
-            LatValue = lat.ToString("0.######", CultureInfo.InvariantCulture);
-        }
-        else
-        {
-            LatValue = "0";
-        }
-
-        if (double.TryParse(LonValue!.Replace(",", "."), NumberStyles.Any, CultureInfo.InvariantCulture, out double lon))
-        {
-            if (lon > 180) lon = 180.000000;
-            if (lon < -180) lon = -180.000000;
-
-            LonValue = lon.ToString("0.######", CultureInfo.InvariantCulture);
-        }
-        else
-        {
-            LonValue = "0";
-        }
+        double lat = CoordinateInputHelper.Parse(LatValue, CoordinateInputHelper.MaxLatitude, out string latText);
+        double lon = CoordinateInputHelper.Parse(LonValue, CoordinateInputHelper.MaxLongitude, out string lonText);
+        LatValue = latText;
+        LonValue = lonText;
 
         _builder.Config.Location.CustomLat = lat;
         _builder.Config.Location.CustomLon = lon;
@@ -231,7 +208,7 @@ public partial class AutoSwitchViewModel : ObservableRecipient
     {
         if (!IsLocationAccessRefreshCurrent(version)) return;
 
-        if (!UsesLocationService)
+        if (SelectedTriggerMode != SwitchTriggerMode.LocationTimes)
         {
             IsNoLocationAccessInfoBarOpen = false;
             return;
@@ -242,7 +219,7 @@ public partial class AutoSwitchViewModel : ObservableRecipient
             var access = ApiResponse.FromString(await MessageHandler.Client.SendMessageAndGetReplyAsync(Command.LocationAccess));
             if (!IsLocationAccessRefreshCurrent(version)) return;
 
-            if (!UsesLocationService)
+            if (SelectedTriggerMode != SwitchTriggerMode.LocationTimes)
             {
                 IsNoLocationAccessInfoBarOpen = false;
                 return;

@@ -72,7 +72,6 @@ public partial class AutoSwitchViewModel : ObservableRecipient
             _builder.Config.AmbientLight.DarkThreshold = AmbientLightDarkThreshold;
             _builder.Config.AmbientLight.LightThreshold = AmbientLightLightThreshold;
             _builder.Config.AmbientLight.WebcamIntervalSec = WebcamInterval;
-            _builder.Config.AmbientLight.WeatherIntervalMin = WeatherInterval;
             try
             {
                 _builder.Save();
@@ -179,9 +178,6 @@ public partial class AutoSwitchViewModel : ObservableRecipient
         AmbientLightLightThreshold = _builder.Config.AmbientLight.LightThreshold;
         SelectedAmbientLightSource = _builder.Config.AmbientLight.Source;
         WebcamInterval = _builder.Config.AmbientLight.WebcamIntervalSec;
-        WeatherInterval = _builder.Config.AmbientLight.WeatherIntervalMin;
-        SelectedWeatherProvider = _builder.Config.AmbientLight.WeatherProvider;
-        WeatherUseLocationService = _builder.Config.Location.UseGeolocatorService;
         _dispatcherQueue.TryEnqueue(async () => await LoadWebcamsAsync());
 
         _isInitializing = false;
@@ -189,10 +185,8 @@ public partial class AutoSwitchViewModel : ObservableRecipient
         ShowCurrentLux();
 
         // OnSelectedTriggerModeChanged skips the access check while initializing, and LoadGeolocationData only
-        // runs on first load, so a config reload into a mode using the location service has to refresh the info bar here
-        bool isAwaitingFirstLocationLoad = SelectedTriggerMode == SwitchTriggerMode.LocationTimes && !_locationDataInitialized;
-        bool needsLocationAccessCheck = UsesLocationService && !isAwaitingFirstLocationLoad;
-        if (needsLocationAccessCheck) QueueLocationAccessInfoBarRefresh();
+        // runs on first load, so a config reload that switches into LocationTimes has to refresh the info bar here
+        if (SelectedTriggerMode == SwitchTriggerMode.LocationTimes && _locationDataInitialized) QueueLocationAccessInfoBarRefresh();
     }
 
     private void HandleConfigUpdate()

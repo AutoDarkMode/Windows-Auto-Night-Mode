@@ -9,8 +9,6 @@ public partial class AutoSwitchViewModel : ObservableRecipient
     [ObservableProperty]
     public partial bool WebcamAvailable { get; set; }
 
-    public int MinimumWeatherInterval => AmbientLightEstimator.MinimumWeatherIntervalMin;
-
     public ObservableCollection<WebcamOption> WebcamOptions { get; } = [];
 
     private bool _isLoadingWebcams;
@@ -59,26 +57,6 @@ public partial class AutoSwitchViewModel : ObservableRecipient
             _errorService.ShowErrorMessage(ex, App.MainWindow.Content.XamlRoot, "AutoSwitchViewModel");
         }
         ShowCurrentLux();
-        QueueLocationAccessInfoBarRefresh();
-    }
-
-    [ObservableProperty]
-    public partial WeatherProvider SelectedWeatherProvider { get; set; }
-
-    partial void OnSelectedWeatherProviderChanged(WeatherProvider value)
-    {
-        if (_isInitializing) return;
-
-        _builder.Config.AmbientLight.WeatherProvider = value;
-        try
-        {
-            _builder.Save();
-        }
-        catch (Exception ex)
-        {
-            _errorService.ShowErrorMessage(ex, App.MainWindow.Content.XamlRoot, "AutoSwitchViewModel");
-        }
-        ShowCurrentLux();
     }
 
     [ObservableProperty]
@@ -87,36 +65,6 @@ public partial class AutoSwitchViewModel : ObservableRecipient
     partial void OnWebcamIntervalChanged(int value)
     {
         if (!_isInitializing) RestartAmbientLightDebounce();
-    }
-
-    [ObservableProperty]
-    public partial int WeatherInterval { get; set; }
-
-    partial void OnWeatherIntervalChanged(int value)
-    {
-        if (!_isInitializing) RestartAmbientLightDebounce();
-    }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(WeatherCoordinatesVisibility))]
-    public partial bool WeatherUseLocationService { get; set; }
-
-    public Visibility WeatherCoordinatesVisibility => WeatherUseLocationService ? Visibility.Collapsed : Visibility.Visible;
-
-    partial void OnWeatherUseLocationServiceChanged(bool value)
-    {
-        if (_isInitializing) return;
-
-        _builder.Config.Location.UseGeolocatorService = value;
-        try
-        {
-            _builder.Save();
-        }
-        catch (Exception ex)
-        {
-            _errorService.ShowErrorMessage(ex, App.MainWindow.Content.XamlRoot, "AutoSwitchViewModel");
-        }
-        QueueLocationAccessInfoBarRefresh();
     }
 
     private WebcamSession? _webcamPreview;
@@ -152,10 +100,10 @@ public partial class AutoSwitchViewModel : ObservableRecipient
         _isLoadingWebcams = false;
 
         // Ambient light mode would never switch with the missing light sensor
-        bool isMissingSensorSelected = !AmbientLightSensorAvailable && SelectedAmbientLightSource == AmbientLightSource.Sensor;
-        if (isMissingSensorSelected)
+        bool canFallBackToWebcam = !AmbientLightSensorAvailable && WebcamAvailable && SelectedAmbientLightSource == AmbientLightSource.Sensor;
+        if (canFallBackToWebcam)
         {
-            SelectedAmbientLightSource = WebcamAvailable ? AmbientLightSource.Webcam : AmbientLightSource.Weather;
+            SelectedAmbientLightSource = AmbientLightSource.Webcam;
         }
 
         // Move a running preview to the webcam that is used now, e.g. after the previewed one was unplugged
@@ -259,10 +207,6 @@ public partial class AutoSwitchViewModel : ObservableRecipient
             case AmbientLightSource.Webcam:
                 if (!IsWebcamPreviewEnabled) SetCurrentLux(null);
                 break;
-            case AmbientLightSource.Weather:
-                SetCurrentLux(null);
-                _ = ShowWeatherLuxAsync();
-                break;
         }
     }
 
@@ -320,23 +264,6 @@ public partial class AutoSwitchViewModel : ObservableRecipient
         _webcamPreviewTimer.Stop();
         _webcamPreview?.Dispose();
         _webcamPreview = null;
-    }
-
-    private async Task ShowWeatherLuxAsync()
-    {
-        // The service stores the location on its first weather sample
-        if (_builder.LocationData.LastUpdate == default) return;
-
-        try
-        {
-            double lux = await AmbientLightEstimator.FetchWeatherLuxAsync(_builder.LocationData.Lat, _builder.LocationData.Lon, SelectedWeatherProvider);
-            if (SelectedAmbientLightSource == AmbientLightSource.Weather) SetCurrentLux(lux);
-        }
-        catch (Exception)
-        {
-            // e.g. no internet connection
-            if (SelectedAmbientLightSource == AmbientLightSource.Weather) SetCurrentLux(null, AmbientLightMessage.WeatherUnavailable);
-        }
     }
 }
 

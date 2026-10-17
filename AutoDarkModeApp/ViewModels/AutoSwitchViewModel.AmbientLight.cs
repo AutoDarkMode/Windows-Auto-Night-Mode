@@ -166,7 +166,6 @@ public partial class AutoSwitchViewModel : ObservableRecipient
         NoSensor,
         WebcamAccessDenied,
         WebcamUnavailable,
-        WeatherUnavailable,
     }
 
     private static string GetLocalizedMessage(AmbientLightMessage message) => message switch
@@ -175,7 +174,6 @@ public partial class AutoSwitchViewModel : ObservableRecipient
         AmbientLightMessage.NoSensor => "AmbientLightNoSensor".GetLocalized(),
         AmbientLightMessage.WebcamAccessDenied => "AmbientLightWebcamAccessDenied".GetLocalized(),
         AmbientLightMessage.WebcamUnavailable => "AmbientLightWebcamUnavailable".GetLocalized(),
-        AmbientLightMessage.WeatherUnavailable => "AmbientLightWeatherUnavailable".GetLocalized(),
         _ => throw new ArgumentOutOfRangeException(nameof(message)),
     };
 

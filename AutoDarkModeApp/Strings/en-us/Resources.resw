@@ -1153,29 +1153,11 @@ Do you really want to continue?</value>
   <data name="AmbientLightSource_Webcam_Description" xml:space="preserve">
     <value>For devices without a light sensor. At each check, the webcam is turned on for a few seconds to estimate the brightness of your environment. No images are stored.</value>
   </data>
-  <data name="AmbientLightSource_Weather" xml:space="preserve">
-    <value>Weather</value>
-  </data>
-  <data name="AmbientLightSource_Weather_Description" xml:space="preserve">
-    <value>Follows the daylight outside, including clouds. At each check, your location is sent to the selected weather service to get the current sunshine and cloud cover.</value>
-  </data>
-  <data name="AmbientLightWeatherProvider" xml:space="preserve">
-    <value>Weather service</value>
-  </data>
-  <data name="AmbientLightWeatherProvider_OpenMeteo" xml:space="preserve">
-    <value>Open-Meteo</value>
-  </data>
-  <data name="AmbientLightWeatherProvider_Bing" xml:space="preserve">
-    <value>Bing Weather</value>
-  </data>
   <data name="AmbientLightWebcam" xml:space="preserve">
     <value>Camera</value>
   </data>
   <data name="AmbientLightWebcamInterval" xml:space="preserve">
     <value>Check every (seconds)</value>
-  </data>
-  <data name="AmbientLightWeatherInterval" xml:space="preserve">
-    <value>Check every (minutes)</value>
   </data>
   <data name="AmbientLightWebcamPreview" xml:space="preserve">
     <value>Live preview</value>
@@ -1185,9 +1167,6 @@ Do you really want to continue?</value>
   </data>
   <data name="AmbientLightWebcamUnavailable" xml:space="preserve">
     <value>Couldn't read from the webcam. It may be in use by another app or disconnected.</value>
-  </data>
-  <data name="AmbientLightWeatherUnavailable" xml:space="preserve">
-    <value>Couldn't get the current weather. Check your internet connection.</value>
   </data>
   <data name="DocumentationSocial" xml:space="preserve">
     <value>Documentation &amp; Social</value>
@@ -1203,5 +1182,53 @@ Do you really want to continue?</value>
   </data>
   <data name="EnergySaverDarkMode" xml:space="preserve">
     <value>Switch to dark mode when Energy Saver is enabled</value>
+  </data>
+  <data name="WeatherCondition" xml:space="preserve">
+    <value>Switch to dark mode during the day when the weather is gloomy</value>
+  </data>
+  <data name="WeatherCondition_Description" xml:space="preserve">
+    <value>Clouds, rain or fog that block the sunlight switch to dark mode until the sky clears up or the sun sets. At each check, your location is sent to the selected weather service.</value>
+  </data>
+  <data name="WeatherProvider" xml:space="preserve">
+    <value>Weather service</value>
+  </data>
+  <data name="WeatherProvider_OpenMeteo" xml:space="preserve">
+    <value>Open-Meteo</value>
+  </data>
+  <data name="WeatherProvider_Bing" xml:space="preserve">
+    <value>Bing Weather</value>
+  </data>
+  <data name="WeatherInterval" xml:space="preserve">
+    <value>Check every (minutes)</value>
+  </data>
+  <data name="WeatherDarkThreshold" xml:space="preserve">
+    <value>Gloomy below (% of clear sky daylight)</value>
+  </data>
+  <data name="WeatherDarkThreshold_Description" xml:space="preserve">
+    <value>Switches back to light mode above {0}%</value>
+  </data>
+  <data name="WeatherDaylight" xml:space="preserve">
+    <value>Current daylight</value>
+  </data>
+  <data name="WeatherDaylight_Value" xml:space="preserve">
+    <value>{0}% of clear sky daylight</value>
+  </data>
+  <data name="WeatherDaylight_NoLocation" xml:space="preserve">
+    <value>Waiting for your location</value>
+  </data>
+  <data name="WeatherDaylight_SunTooLow" xml:space="preserve">
+    <value>The sun is too low to judge the weather</value>
+  </data>
+  <data name="WeatherDaylight_Unavailable" xml:space="preserve">
+    <value>Couldn't get the current weather. Check your internet connection.</value>
+  </data>
+  <data name="WeatherDaylight_Off" xml:space="preserve">
+    <value>Turn on the condition to check the weather</value>
+  </data>
+  <data name="WeatherLocation" xml:space="preserve">
+    <value>Location</value>
+  </data>
+  <data name="WeatherLocation_FromAutoSwitch" xml:space="preserve">
+    <value>Uses the location from the Auto Switch page</value>
   </data>
 </root>
