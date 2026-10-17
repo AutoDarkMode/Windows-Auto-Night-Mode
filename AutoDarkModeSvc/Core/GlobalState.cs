@@ -70,6 +70,7 @@ public class GlobalState
     public PostponeManager PostponeManager { get; }
     public NightLight NightLight { get; } = new();
     public AmbientLightState AmbientLight { get; } = new();
+    public WeatherState Weather { get; } = new();
     public SystemIdleModuleState SystemIdleModuleState { get; } = new();
     public bool InitSyncSwitchPerformed { get; set; } = false;
     private NotifyIcon NotifyIcon { get; set; }
@@ -257,6 +258,24 @@ public class AmbientLightState
     /// Callback to trigger re-evaluation of lux against current thresholds
     /// </summary>
     public Action ReEvaluateCallback { get; set; } = () => { };
+}
+
+public class WeatherState
+{
+    /// <summary>
+    /// Whether the weather currently blocks so much daylight that the dark theme is requested
+    /// </summary>
+    public bool IsGloomy { get; set; }
+
+    /// <summary>
+    /// Whether the sun is above the horizon at the location, the weather condition only applies during the day
+    /// </summary>
+    public bool IsDaytime { get; set; }
+
+    /// <summary>
+    /// The last part of the clear sky daylight (0 to 1) the weather let through, null if there is no reading for today
+    /// </summary>
+    public double? Daylight { get; set; }
 }
 
 public class SystemIdleModuleState

@@ -314,12 +314,10 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
         }
     }
 
-    // The webcam and the weather have no change events, so they are sampled in the configured interval instead
+    // The webcam has no change events, so it is sampled in the configured interval instead
     private double GetSampleInterval()
     {
-        double interval = _source == AmbientLightSource.Webcam
-            ? TimeSpan.FromSeconds(Math.Max(MinimumWebcamIntervalSec, builder.Config.AmbientLight.WebcamIntervalSec)).TotalMilliseconds
-            : TimeSpan.FromMinutes(Math.Max(AmbientLightEstimator.MinimumWeatherIntervalMin, builder.Config.AmbientLight.WeatherIntervalMin)).TotalMilliseconds;
+        double interval = TimeSpan.FromSeconds(Math.Max(MinimumWebcamIntervalSec, builder.Config.AmbientLight.WebcamIntervalSec)).TotalMilliseconds;
         // the timer rejects intervals above int.MaxValue milliseconds, e.g. from a hand edited config
         return Math.Min(interval, int.MaxValue);
     }
@@ -328,17 +326,17 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
     {
         try
         {
-            double? lux = _source == AmbientLightSource.Webcam ? await SampleWebcamAsync() : await SampleWeatherAsync();
+            double? lux = await SampleWebcamAsync();
 
             // The governor may have been disabled while sampling
             bool isCurrentSample = lux != null && sender == _sampleTimer;
             if (!isCurrentSample) return;
             if (!AmbientLightEstimator.IsValidLux(lux.Value))
             {
-                Logger.Warn($"ignoring invalid {_source.ToString().ToLowerInvariant()} light level: {lux}");
+                Logger.Warn($"ignoring invalid webcam light level: {lux}");
                 return;
             }
-            Logger.Debug($"{_source.ToString().ToLowerInvariant()} light level: {lux:F1} lux");
+            Logger.Debug($"webcam light level: {lux:F1} lux");
             EvaluateLuxReading(lux.Value);
         }
         catch (Exception ex)
@@ -377,24 +375,6 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
         }
     }
 
-    private async Task<double?> SampleWeatherAsync()
-    {
-        try
-        {
-            if (builder.LocationData.LastUpdate == default)
-            {
-                Logger.Warn("no location available for weather based ambient light");
-                return null;
-            }
-            return await AmbientLightEstimator.FetchWeatherLuxAsync(builder.LocationData.Lat, builder.LocationData.Lon, builder.Config.AmbientLight.WeatherProvider);
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn("could not sample light level from weather: {0}", ex.Message);
-            return null;
-        }
-    }
-
     [MethodImpl(MethodImplOptions.Synchronized)]
     private void OnReadingChanged(LightSensor sender, LightSensorReadingChangedEventArgs args)
     {
@@ -409,7 +389,7 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
         state.AmbientLight.ReEvaluateCallback = ReEvaluateWithCurrentConfig;
 
         _source = builder.Config.AmbientLight.Source;
-        if (_source != AmbientLightSource.Sensor)
+        if (_source == AmbientLightSource.Webcam)
         {
             try
             {
@@ -420,7 +400,7 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
                     currentTheme = RegistryHandler.AppsUseLightTheme() ? Theme.Light : Theme.Dark;
                 }
                 state.AmbientLight.Requested = currentTheme;
-                Logger.Info($"ambient light {_source.ToString().ToLowerInvariant()} sampling started, system theme: {currentTheme}");
+                Logger.Info($"ambient light webcam sampling started, system theme: {currentTheme}");
 
                 _sampleTimer = new System.Timers.Timer
                 {
@@ -433,7 +413,7 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
             }
             catch (Exception ex)
             {
-                Logger.Error(ex, $"could not start ambient light {_source.ToString().ToLowerInvariant()} sampling:");
+                Logger.Error(ex, "could not start ambient light webcam sampling:");
             }
             return;
         }
