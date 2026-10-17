@@ -190,15 +190,21 @@
                                         Style="{StaticResource CaptionTextBlockStyle}"
                                         Text="{helpers:ResourceString Name=AmbientLightSource_Webcam_Description}"
                                         TextWrapping="Wrap" />
-                                    <StackPanel Orientation="Horizontal" Spacing="24">
+                                    <!--  The open drop down empties the box, so its width comes from the row instead of the selected name  -->
+                                    <Grid ColumnSpacing="24">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
                                         <ComboBox
-                                            MinWidth="{StaticResource ComboBoxThemeMinWidth}"
+                                            HorizontalAlignment="Stretch"
                                             DisplayMemberPath="DisplayName"
                                             Header="{helpers:ResourceString Name=AmbientLightWebcam}"
                                             ItemsSource="{x:Bind ViewModel.WebcamOptions}"
                                             SelectedValue="{x:Bind ViewModel.SelectedWebcamId, Mode=TwoWay}"
                                             SelectedValuePath="Id" />
                                         <NumberBox
+                                            Grid.Column="1"
                                             MinWidth="120"
                                             Header="{helpers:ResourceString Name=AmbientLightWebcamInterval}"
                                             LargeChange="60"
@@ -207,7 +213,7 @@
                                             SmallChange="10"
                                             SpinButtonPlacementMode="Inline"
                                             Value="{x:Bind ViewModel.WebcamInterval, Mode=TwoWay}" />
-                                    </StackPanel>
+                                    </Grid>
                                     <ToggleSwitch
                                         IsEnabled="{x:Bind ViewModel.WebcamAvailable, Mode=OneWay}"
                                         IsOn="{x:Bind ViewModel.IsWebcamPreviewEnabled, Mode=TwoWay}"
