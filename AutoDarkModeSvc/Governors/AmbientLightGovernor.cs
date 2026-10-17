@@ -26,7 +26,6 @@ using AutoDarkModeSvc.Handlers;
 using AutoDarkModeSvc.Interfaces;
 using AutoDarkModeSvc.Modules;
 using Windows.Devices.Sensors;
-using Windows.Media.Capture.Frames;
 
 namespace AutoDarkModeSvc.Governors;
 
@@ -349,24 +348,10 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
     {
         try
         {
-            var group = await AmbientLightEstimator.FindWebcamAsync(builder.Config.AmbientLight.WebcamId);
-            if (group == null)
-            {
-                Logger.Warn("no webcam available on this device");
-                return null;
-            }
-
-            // The camera is only turned on for this one frame
-            using var webcam = await AmbientLightEstimator.OpenWebcamAsync(group);
-            MediaFrameReaderStartStatus status = await webcam.Reader.StartAsync();
-            if (status != MediaFrameReaderStartStatus.Success)
-            {
-                Logger.Warn("could not start webcam: {0}", status);
-                return null;
-            }
-            await Task.Delay(AmbientLightEstimator.WebcamWarmupMs);
-            using var frame = webcam.Reader.TryAcquireLatestFrame();
-            return AmbientLightEstimator.EstimateWebcamLux(webcam, frame);
+            // The camera is only turned on for this one photo
+            double? lux = await AmbientLightEstimator.SampleWebcamLuxAsync(builder.Config.AmbientLight.WebcamId);
+            if (lux == null) Logger.Warn("no webcam available on this device, or its photo holds no image");
+            return lux;
         }
         catch (Exception ex)
         {

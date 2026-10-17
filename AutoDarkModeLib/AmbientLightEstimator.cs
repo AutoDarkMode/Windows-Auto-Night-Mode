@@ -45,9 +45,6 @@ public sealed class WebcamSession(MediaCapture capture, MediaFrameReader reader)
 /// </summary>
 public static class AmbientLightEstimator
 {
-    // gives the webcam auto exposure time to settle
-    public const int WebcamWarmupMs = 2000;
-
     // webcams are no light meters, this only gives a rough estimate to tune the thresholds against
     private const double WebcamLuxPerLuminanceSecond = 12;
     private const double WebcamDefaultExposureSeconds = 1.0 / 30;
@@ -82,20 +79,14 @@ public static class AmbientLightEstimator
     }
 
     /// <summary>
-    /// Opens the webcam in shared read only mode, so other apps using it are not blocked. The reader still has to be started.
+    /// Opens the webcam with a frame reader for a continuous preview. The reader still has to be started.
     /// </summary>
     public static async Task<WebcamSession> OpenWebcamAsync(MediaFrameSourceGroup group)
     {
         MediaCapture capture = new();
         try
         {
-            await capture.InitializeAsync(new MediaCaptureInitializationSettings
-            {
-                SourceGroup = group,
-                SharingMode = MediaCaptureSharingMode.SharedReadOnly,
-                StreamingCaptureMode = StreamingCaptureMode.Video,
-                MemoryPreference = MediaCaptureMemoryPreference.Cpu
-            });
+            await capture.InitializeAsync(CreateCaptureSettings(group));
             var source = capture.FrameSources.Values.FirstOrDefault(s => s.Info.SourceKind == MediaFrameSourceKind.Color)
                 ?? throw new InvalidOperationException("webcam has no colour stream");
             var reader = await capture.CreateFrameReaderAsync(source, MediaEncodingSubtypes.Bgra8, WebcamFrameSize);
@@ -109,11 +100,49 @@ public static class AmbientLightEstimator
     }
 
     /// <summary>
+    /// Takes one photo with the webcam and returns its light level, or null if no webcam is connected or the photo holds no image.
+    /// Unlike a frame reader, the photo needs no frame source of the capture, whose use leaks about 18 handles inside Windows on every open,
+    /// and the webcam is on for less than a second with its auto exposure already settled.
+    /// </summary>
+    public static async Task<double?> SampleWebcamLuxAsync(string id)
+    {
+        var group = await FindWebcamAsync(id);
+        if (group == null) return null;
+
+        using MediaCapture capture = new();
+        await capture.InitializeAsync(CreateCaptureSettings(group));
+        var photoCapture = await capture.PrepareLowLagPhotoCaptureAsync(ImageEncodingProperties.CreateUncompressed(MediaPixelFormat.Bgra8));
+        try
+        {
+            var photo = await photoCapture.CaptureAsync();
+            using SoftwareBitmap bitmap = photo.Frame?.SoftwareBitmap;
+            return EstimateLux(capture, bitmap);
+        }
+        finally
+        {
+            await photoCapture.FinishAsync();
+        }
+    }
+
+    // shared read only, so other apps using the webcam are not blocked
+    private static MediaCaptureInitializationSettings CreateCaptureSettings(MediaFrameSourceGroup group) => new()
+    {
+        SourceGroup = group,
+        SharingMode = MediaCaptureSharingMode.SharedReadOnly,
+        StreamingCaptureMode = StreamingCaptureMode.Video,
+        MemoryPreference = MediaCaptureMemoryPreference.Cpu
+    };
+
+    /// <summary>
     /// Returns the light level of a webcam frame, or null if the frame holds no image
     /// </summary>
     public static double? EstimateWebcamLux(WebcamSession webcam, MediaFrameReference frame)
     {
-        SoftwareBitmap frameBitmap = frame?.VideoMediaFrame?.SoftwareBitmap;
+        return EstimateLux(webcam.Capture, frame?.VideoMediaFrame?.SoftwareBitmap);
+    }
+
+    private static double? EstimateLux(MediaCapture capture, SoftwareBitmap frameBitmap)
+    {
         bool hasImage = frameBitmap != null && frameBitmap.PixelWidth > 0 && frameBitmap.PixelHeight > 0;
         if (!hasImage) return null;
 
@@ -131,15 +160,15 @@ public static class AmbientLightEstimator
             sum += 0.0722 * pixels[i] + 0.7152 * pixels[i + 1] + 0.2126 * pixels[i + 2];
         }
         double luminance = sum / (pixels.Length / 4) / 255;
-        return WebcamLuxPerLuminanceSecond * luminance / GetExposureSeconds(webcam);
+        return WebcamLuxPerLuminanceSecond * luminance / GetExposureSeconds(capture);
     }
 
     // auto exposure brightens dark scenes, so the exposure time (log2 seconds) tells a dim room from a bright one
-    private static double GetExposureSeconds(WebcamSession webcam)
+    private static double GetExposureSeconds(MediaCapture capture)
     {
         try
         {
-            bool hasPlausibleExposure = webcam.Capture.VideoDeviceController.Exposure.TryGetValue(out double exposure) && exposure >= -14 && exposure <= 1;
+            bool hasPlausibleExposure = capture.VideoDeviceController.Exposure.TryGetValue(out double exposure) && exposure >= -14 && exposure <= 1;
             if (hasPlausibleExposure) return Math.Pow(2, exposure);
         }
         catch (Exception)
