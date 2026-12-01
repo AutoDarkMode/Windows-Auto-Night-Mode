@@ -26,7 +26,7 @@ using AutoDarkModeSvc.SwitchComponents.Base;
 
 namespace AutoDarkModeSvc.Core;
 
-class ComponentManager
+internal class ComponentManager
 {
     private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
     private static ComponentManager instance;
@@ -75,9 +75,9 @@ class ComponentManager
     }
 
     /// <summary>
-    /// Registers all components and handles version specific component management
+    /// Registers all components and handles version-specific component management
     /// </summary>
-    ComponentManager()
+    private ComponentManager()
     {
         bool hasUbr = int.TryParse(RegistryHandler.GetUbr(), out int ubr);
         Logger.Info($"current windows build: {Environment.OSVersion.Version.Build}.{(hasUbr ? ubr : 0)}");
@@ -119,7 +119,7 @@ class ComponentManager
     }
 
     /// <summary>
-    /// Sets the one time force flag for all modules
+    /// Sets the one-time force flag for all modules
     /// </summary>
     public void ForceAll()
     {
@@ -131,8 +131,10 @@ class ComponentManager
     /// if their <see cref="ISwitchComponent.RunComponentNeedsUpdate(Theme)"/> method returns true <br/>
     /// or the module has the force switch flag enabled <br/>
     /// or the module was disabled and is still initialized
-    /// <param name="newTheme">The theme that should be checked against</param>
-    /// <returns>a list of components that require an update and a boolean that informs whether a dwm refresh needs to be initiated manually</returns>
+    /// <param name="e">The switch event containing the requested theme.</param>
+    /// <returns>
+    /// The components that require updating, along with the required DWM refresh information.
+    /// </returns>
     /// </summary>
     public (List<ISwitchComponent>, DwmRefreshType needsDwmRefresh, DwmRefreshType dwmRefreshType, int dwmRefreshDelay) GetComponentsToUpdate(SwitchEventArgs e)
     {
@@ -142,7 +144,7 @@ class ComponentManager
         int dwmRefreshDelay = 0;
         foreach (ISwitchComponent c in Components)
         {
-            // require update if theme mode is enabled, the module is enabled and compatible with theme mode
+            // Require update if theme mode is enabled, the module is enabled and compatible with theme mode
             if (c.Enabled && c.ThemeHandlerCompatibility && Builder.Config.WindowsThemeMode.Enabled)
             {
                 if (!c.Initialized) c.RunEnableHook();
@@ -152,7 +154,7 @@ class ComponentManager
                     AddComponentAndGetDwmInfo(c, shouldUpdate, ref needsDwmRefresh, ref dwmRefreshType, ref dwmRefreshDelay);
                 }
             }
-            // require update if module is enabled and theme mode is disabled (previously known as classic mode)
+            // Require update if module is enabled and theme mode is disabled (previously known as classic mode)
             else if (c.Enabled && !Builder.Config.WindowsThemeMode.Enabled)
             {
                 if (!c.Initialized) c.RunEnableHook();
@@ -162,20 +164,20 @@ class ComponentManager
                     AddComponentAndGetDwmInfo(c, shouldUpdate, ref needsDwmRefresh, ref dwmRefreshType, ref dwmRefreshDelay);
                 }
             }
-            // require update if the component is no longer enabled but still initialized. this will trigger the deinit hook
+            // Require update if the component is no longer enabled but still initialized. This will trigger the disable hook
             else if (!c.Enabled && c.Initialized)
             {
-                // we don't query for dwm info because a module that is about to be disabled is no longer triggered
+                // We don't query for DWM info because a module that is about to be disabled is no longer triggered
                 shouldUpdate.Add(c);
             }
-            // if the force flag is set to true, we also need to update
+            // If the force flag is set to true, we also need to update
             else if (c.ForceSwitch)
             {
                 AddComponentAndGetDwmInfo(c, shouldUpdate, ref needsDwmRefresh, ref dwmRefreshType, ref dwmRefreshDelay);
             }
         }
 
-        if (shouldUpdate.Count > 0) Logger.Info($"components queued for update: [{string.Join(", ", shouldUpdate.Select(c => c.GetType().Name.ToString()).ToArray())}]");
+        if (shouldUpdate.Count > 0) Logger.Info($"components queued for update: [{string.Join(", ", shouldUpdate.Select(c => c.GetType().Name).ToArray())}]");
         return (shouldUpdate, needsDwmRefresh, dwmRefreshType, dwmRefreshDelay);
     }
 
@@ -280,17 +282,17 @@ class ComponentManager
 
 
     /// <summary>
-    /// Runs integrity checks for pre-hook modules that depend on being loaded into the theme file before Auto Dark Mode
-    /// writes its own changes
+    /// Runs integrity checks for pre-sync components that must be loaded before
+    /// Auto Dark Mode writes theme changes.
     /// </summary>
-    /// <param name="components"></param>
-    /// <param name="e"></param>
-    /// <param name="hookPosition"></param>
-    /// <returns></returns>
+    /// <param name="components">The list of components to check.</param>
+    /// <param name="e">The switch event containing the requested theme.</param>
+    /// <param name="hookPosition">The hook position to filter components by.</param>
+    /// <returns>A list of components along with a boolean indicating whether each component passed the integrity check.</returns>
     [MethodImpl(MethodImplOptions.Synchronized)]
     public List<(ISwitchComponent, bool)> RunIntegrityChecks(List<ISwitchComponent> components, SwitchEventArgs e, HookPosition hookPosition)
     {
-        List<ISwitchComponent> filtered = [.. components.Where(c => c.HookPosition.Equals(hookPosition))];
+        List<ISwitchComponent> filtered = [.. components.Where(c => c.HookPosition == hookPosition)];
         List<(ISwitchComponent, bool)> results = [];
         if (e.Theme == Theme.Dark && lastSorting != Theme.Dark)
         {
