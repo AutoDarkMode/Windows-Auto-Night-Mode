@@ -38,6 +38,10 @@ class AsyncPipeServer : IMessageServer
     private readonly int streamTimeout;
     private readonly int abnormalWorkerCount = 2;
     private bool disposed = false;
+    private int consecutiveFailures;
+    private const int backOffBaseMs = 250;
+    private const int backOffMaxMs = 30000;
+    private const int backOffQuietThreshold = 5;
 
     public AsyncPipeServer(Service service, int numWorkers, int streamTimeout = 5000)
     {
@@ -124,24 +128,69 @@ class AsyncPipeServer : IMessageServer
 
     private async void HandleClient()
     {
-        Tuple<string, string> result = await HandleRequest();
+        (string msg, string responderPipeId, bool failed) = await HandleRequest();
         // if no string was received, add the worker back to the pool
-        if (result.Item1 == null)
+        if (msg == null)
         {
+            // a failed request must not hand the worker back immediately,
+            // otherwise a persistent failure turns into a tight loop that floods service.log
+            if (failed) await BackOff();
             TryAddWorker();
             return;
         }
-        if (result.Item2 == "")
+        ResetBackOff();
+        if (responderPipeId == "")
         {
-            HandleResponse(result.Item1, result.Item2);
+            HandleResponse(msg, responderPipeId);
         }
         else
         {
-            HandleResponse(result.Item1, $"_{result.Item2}");
+            HandleResponse(msg, $"_{responderPipeId}");
         }
     }
 
-    private async Task<Tuple<string, string>> HandleRequest()
+    /// <summary>
+    /// Delays the calling worker after a failed request. The delay doubles with each consecutive failure across all workers,
+    /// starting at <see cref="backOffBaseMs"/> and capped at <see cref="backOffMaxMs"/>.
+    /// </summary>
+    private async Task BackOff()
+    {
+        int failures = Interlocked.Increment(ref consecutiveFailures);
+        int exponent = Math.Min(failures - 1, 16);
+        int delay = (int)Math.Min(backOffMaxMs, (long)backOffBaseMs << exponent);
+        if (failures == backOffQuietThreshold)
+        {
+            Logger.Warn($"npipe server failed {failures} requests in a row, backing off up to {backOffMaxMs / 1000}s between attempts and logging further failures at debug level");
+        }
+        Logger.Debug($"backing off npipe worker for {delay}ms after {failures} consecutive failures");
+        try
+        {
+            await Task.Delay(delay, WorkerTokenSource.Token);
+        }
+        catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
+    }
+
+    private void ResetBackOff()
+    {
+        int failures = Interlocked.Exchange(ref consecutiveFailures, 0);
+        if (failures >= backOffQuietThreshold)
+        {
+            Logger.Info($"npipe server recovered after {failures} consecutive failed requests");
+        }
+    }
+
+    /// <summary>
+    /// Logs a request failure at the given level, or at debug level once the server is backing off,
+    /// so a persistent failure doesn't write the same line over and over.
+    /// </summary>
+    private void LogRequestFailure(NLog.LogLevel level, Exception ex, string message)
+    {
+        if (Volatile.Read(ref consecutiveFailures) >= backOffQuietThreshold) level = NLog.LogLevel.Debug;
+        Logger.Log(level, ex, message);
+    }
+
+    private async Task<(string Msg, string ResponderPipeId, bool Failed)> HandleRequest()
     {
         bool highLoad = false;
         string msg = null;
@@ -170,10 +219,16 @@ class AsyncPipeServer : IMessageServer
             // a read operation must be completed within streamTimeout, otherwise the pipe connection will be closed server-side to avoid infinite hanging
             // this is especially important if a client connects, and never writes anything to the stream, this would block a worker until the client terminates
             using CancellationTokenSource readTimeoutTokenSource = new();
-            using Task tew = new TimeoutEventWrapper(requestPipe, readTimeoutTokenSource.Token).Monitor();
+            Task timeoutMonitor = new TimeoutEventWrapper(requestPipe, readTimeoutTokenSource.Token).Monitor();
             readTimeoutTokenSource.CancelAfter(streamTimeout);
-            if (requestPipe.CanRead)
+            try
             {
+                if (!requestPipe.CanRead)
+                {
+                    LogRequestFailure(NLog.LogLevel.Warn, null, "request pipe is not readable");
+                    return (null, responderPipeId, true);
+                }
+
                 using StreamReader sr = new(requestPipe);
 
                 // read two lines, the message and the output pipe address
@@ -181,8 +236,8 @@ class AsyncPipeServer : IMessageServer
                 if (requestPipe.IsConnected) responderPipeId = sr.ReadLine() ?? "";
                 if (msg == null)
                 {
-                    Logger.Warn("no message received within request window");
-                    return new(null, responderPipeId);
+                    LogRequestFailure(NLog.LogLevel.Warn, null, "no message received within request window");
+                    return (null, responderPipeId, true);
                 }
 
                 if (highLoad)
@@ -193,42 +248,37 @@ class AsyncPipeServer : IMessageServer
                 {
                     Logger.Trace("received message: {0}, requested response channel: {1}", msg, responderPipeId == "" ? "root" : responderPipeId);
                 }
-                // always cancel the monitor thread after a message has been received successfully
-                readTimeoutTokenSource.Cancel();
-                await tew;
             }
-            else
+            finally
             {
-                return new(null, responderPipeId);
+                // stop the timeout monitor on every exit path and wait until it has finished,
+                // so it never outlives the pipe and token source it uses
+                readTimeoutTokenSource.Cancel();
+                await timeoutMonitor;
             }
-        }
-        catch (TaskCanceledException)
-        {
-            return new(null, responderPipeId);
         }
         catch (OperationCanceledException)
         {
-            return new(null, responderPipeId);
+            // the server is shutting down
+            return (null, responderPipeId, false);
         }
         catch (IOException ex)
         {
-            await Task.Delay(5000);
-            Logger.Warn("request pipe was closed prematurely");
+            LogRequestFailure(NLog.LogLevel.Warn, null, "request pipe was closed prematurely");
             Logger.Debug(ex, "exception:");
-            return new(null, responderPipeId);
+            return (null, responderPipeId, true);
         }
         catch (UnauthorizedAccessException ex)
         {
-            await Task.Delay(5000);
-            Logger.Error(ex, $"system permission missing to create request pipe, attempting to reinstantiate worker:");
-            return new(null, responderPipeId);
+            LogRequestFailure(NLog.LogLevel.Error, ex, "system permission missing to create request pipe, attempting to reinstantiate worker:");
+            return (null, responderPipeId, true);
         }
         catch (Exception ex)
         {
-            Logger.Error(ex, "error in npipe server request:");
-            return new(null, responderPipeId);
+            LogRequestFailure(NLog.LogLevel.Error, ex, "error in npipe server request:");
+            return (null, responderPipeId, true);
         }
-        return new(msg, responderPipeId);
+        return (msg, responderPipeId, false);
     }
 
     private async void HandleResponse(string msg, string responderPipeId)

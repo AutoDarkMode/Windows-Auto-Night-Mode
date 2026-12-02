@@ -28,9 +28,12 @@ public static class LoggerSetup
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
     // Targets where to log to: File and Console
-    public static NLog.Targets.FileTarget Logfile { get; } = new("logfile")
+    // service.log is trimmed in place: once it grows past 100 MiB, the oldest lines are cut so the newest 50 MiB remain
+    public static PruningFileTarget Logfile { get; } = new("logfile")
     {
         FileName = Path.Combine(configDir, "service.log"),
+        MaxFileSize = 100 * 1024 * 1024,
+        PrunedFileSize = 50 * 1024 * 1024,
         Layout = @"${date:format=yyyy-MM-dd HH\:mm\:ss} | ${level} | " +
         "${callsite:includeNamespace=False:" +
         "cleanNamesOfAnonymousDelegates=true:" +
