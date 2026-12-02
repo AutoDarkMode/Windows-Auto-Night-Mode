@@ -271,8 +271,7 @@ public static class ThemeHandler
 
         string themeFilePath = unmanagedPatched != null ? unmanagedPatched.ThemeFilePath : originalPath;
 
-        bool tm2Found = false;
-        bool tm2Success = false;
+        IThemeManager2.Tm2ApplyResult tm2Result = IThemeManager2.Tm2ApplyResult.Failed;
         bool tmSuccess = false;
         string displayNameFromFile = null;
         try
@@ -283,17 +282,23 @@ public static class ThemeHandler
                 else builder.Config.WindowsThemeMode.ApplyFlags.ForEach(f => { if (!flagList.Contains(f)) flagList.Add(f); });
             }
             (_, _, displayNameFromFile) = ThemeFile.GetDisplayNameFromRaw(themeFilePath);
-            (tm2Found, tm2Success) = IThemeManager2.Tm2Handler.SetTheme(displayNameFromFile, originalPath, flagList: flagList, suppressLogging: suppressLogging);
+            tm2Result = IThemeManager2.Tm2Handler.SetTheme(displayNameFromFile, originalPath, flagList: flagList, suppressLogging: suppressLogging);
         }
         catch (Exception ex)
         {
             Logger.Error(ex, $"could not retrieve display name for path {themeFilePath}:");
         }
 
-        if (!tm2Found && tm2Success)
+        if (tm2Result == IThemeManager2.Tm2ApplyResult.Ambiguous)
+        {
+            LogDuplicateThemeFiles(displayNameFromFile, themeFilePath);
+            Logger.Warn("applying theme by path via IThemeManager instead (ignores ignore flags)");
+            tmSuccess = ApplyIThemeManager(originalPath, suppressLogging, unmanagedPatched);
+        }
+        else if (tm2Result == IThemeManager2.Tm2ApplyResult.NotFound)
         {
             Logger.Warn("theme name not found in IThemeManager2, using mitigation (ignores ignore flags)");
-            ApplyIThemeManager(themeFilePath, suppressLogging);
+            tmSuccess = ApplyIThemeManager(themeFilePath, suppressLogging);
             string displayNameApi = GetCurrentThemeName();
             if (!state.LearnedThemeNames.ContainsKey(displayNameFromFile))
             {
@@ -307,14 +312,56 @@ public static class ThemeHandler
             }
         }
 
-        if (tm2Success || tmSuccess) state.UnmanagedActiveThemePath = themeFilePath;
+        bool applied = tm2Result == IThemeManager2.Tm2ApplyResult.Applied || tmSuccess;
+        if (applied) state.UnmanagedActiveThemePath = themeFilePath;
 
         DateTime end = DateTime.Now;
         TimeSpan elapsed = end - start;
 
-        if (elapsed.TotalSeconds > 10 && tm2Success)
+        if (elapsed.TotalSeconds > 10 && applied)
         {
             Logger.Warn($"theme switching took longer than expected ({elapsed.TotalSeconds} seconds)");
+        }
+    }
+
+    /// <summary>
+    /// Logs which files in the user themes folder share a display name with the theme that should be applied.
+    /// IThemeManager2 picks themes by display name, so these files block applying the theme with ignore flags.
+    /// </summary>
+    private static void LogDuplicateThemeFiles(string displayName, string themeFilePath)
+    {
+        List<string> duplicates = new();
+        try
+        {
+            string targetPath = Path.GetFullPath(themeFilePath);
+            foreach (string file in Directory.EnumerateFiles(Helper.UserThemesFolderPath, "*.theme", SearchOption.AllDirectories))
+            {
+                if (string.Equals(Path.GetFullPath(file), targetPath, StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    (_, _, string name) = ThemeFile.GetDisplayNameFromRaw(file);
+                    if (name == displayName) duplicates.Add(file);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Debug(ex, $"could not read display name of {file}");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn(ex, "could not scan the user themes folder for duplicate theme names");
+            return;
+        }
+
+        if (duplicates.Count > 0)
+        {
+            Logger.Warn($"these theme files also use the display name {displayName}: [{string.Join(", ", duplicates)}]. " +
+                "delete or rename them so the theme can be applied via IThemeManager2 again");
+        }
+        else
+        {
+            Logger.Warn($"no other file with the display name {displayName} found in {Helper.UserThemesFolderPath}, the duplicate is likely a system theme");
         }
     }
 }

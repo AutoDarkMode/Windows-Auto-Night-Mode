@@ -173,18 +173,19 @@ public static class Tm2Handler
     }
 
     /// <summary>
-    /// Sets a theme given a path
+    /// Sets a theme by looking up its display name in the IThemeManager2 theme list
     /// </summary>
-    /// <param name="path">the path of the theme file</param>
-    /// <returns>the first tuple entry is true if the theme was found, the second is true if theme switching was successful</returns>
-    public static (bool, bool) SetTheme(string displayName, string originalPath, List<ThemeApplyFlags> flagList = null, bool suppressLogging = false)
+    /// <param name="displayName">the display name of the theme that should be applied</param>
+    /// <param name="originalPath">the path of the theme file, only used for logging</param>
+    /// <returns><see cref="Tm2ApplyResult.Ambiguous"/> if more than one theme carries the display name.
+    /// IThemeManager2 does not expose theme file paths, so the caller must apply the theme by path in that case.</returns>
+    public static Tm2ApplyResult SetTheme(string displayName, string originalPath, List<ThemeApplyFlags> flagList = null, bool suppressLogging = false)
     {
-        bool found = false;
-        bool success = false;
+        Tm2ApplyResult result = Tm2ApplyResult.Failed;
 
         if (displayName == null)
         {
-            return (found, success);
+            return result;
         }
 
         ThemeApplyFlags flags = 0;
@@ -213,22 +214,29 @@ public static class Tm2Handler
 
                 if (themes.Count > 0)
                 {
-                    Theme2Wrapper targetTheme = themes.Where(t => t.ThemeName == displayName).FirstOrDefault();
-                    if (targetTheme != null)
+                    // display names are not unique. User themes are listed sorted by file name, so a stray copy such as
+                    // "ADMTheme (2).theme" comes before ADMTheme.theme and would be applied instead of the file we just wrote.
+                    List<Theme2Wrapper> matches = themes.Where(t => t.ThemeName == displayName).ToList();
+                    if (matches.Count == 1)
                     {
-                        found = true;
-
+                        Theme2Wrapper targetTheme = matches[0];
                         // Using this enables setting themes without explicitly knowing the display name. May be useful for later
                         // success = SetThemeViaAddAndSelect(originalPath, manager, flags);
-                        success = SetThemeViaIdx(targetTheme, manager, flags);
-                        if (success)
+                        if (SetThemeViaIdx(targetTheme, manager, flags))
                         {
+                            result = Tm2ApplyResult.Applied;
                             if (!suppressLogging) Logger.Info($"applied theme {targetTheme.ThemeName}, from origin: {originalPath} directly via IThemeManager2");
                         }
                     }
+                    else if (matches.Count > 1)
+                    {
+                        result = Tm2ApplyResult.Ambiguous;
+                        Logger.Warn($"found {matches.Count} themes named {displayName} in IThemeManager2 (indices: {string.Join(", ", matches.Select(m => m.Idx))}), " +
+                            $"cannot tell which one belongs to {originalPath}");
+                    }
                     else
                     {
-                        success = true;
+                        result = Tm2ApplyResult.NotFound;
                     }
                 }
 
@@ -256,7 +264,7 @@ public static class Tm2Handler
             Logger.Error(ex, "theme handler thread was interrupted");
         }
 
-        return (found, success);
+        return result;
 
     }
 
@@ -305,6 +313,18 @@ public static class Tm2Handler
 
         return list;
     }
+}
+
+public enum Tm2ApplyResult
+{
+    /// <summary>the theme was found once and applied</summary>
+    Applied,
+    /// <summary>no theme in the IThemeManager2 list carries the display name</summary>
+    NotFound,
+    /// <summary>several themes carry the display name, nothing was applied</summary>
+    Ambiguous,
+    /// <summary>the theme list was empty or an error occurred</summary>
+    Failed
 }
 
 public class Theme2Wrapper
