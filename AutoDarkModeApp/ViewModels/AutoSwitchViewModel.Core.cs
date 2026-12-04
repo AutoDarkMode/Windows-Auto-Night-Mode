@@ -92,9 +92,9 @@ public partial class AutoSwitchViewModel : ObservableRecipient
             _ = _themeSwitchService.RequestThemeSwitchAsync(GetType().Name, App.MainWindow.Content.XamlRoot);
         };
 
-        // Updates the current light level about once per second while the webcam preview is on
+        // Updates the current light level every half second while the webcam preview is on
         _webcamPreviewTimer = _dispatcherQueue.CreateTimer();
-        _webcamPreviewTimer.Interval = TimeSpan.FromSeconds(1);
+        _webcamPreviewTimer.Interval = TimeSpan.FromMilliseconds(500);
         _webcamPreviewTimer.Tick += (s, e) =>
         {
             if (_webcamPreview == null) return;
