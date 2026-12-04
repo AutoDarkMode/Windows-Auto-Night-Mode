@@ -12,6 +12,7 @@ public partial class AutoSwitchViewModel : ObservableRecipient
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _debounceTimer;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _ambientLightDebounceTimer;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _webcamPreviewTimer;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _serviceLuxTimer;
     private bool _isInitializing;
     private bool _isUpdating;
     private bool _locationDataInitialized;
@@ -23,6 +24,11 @@ public partial class AutoSwitchViewModel : ObservableRecipient
         _errorService = errorService;
         _geolocatorService = geolocatorService;
         _themeSwitchService = themeSwitchService;
+
+        // Without the preview the light level is the service's last reading, which only changes on its check interval
+        _serviceLuxTimer = _dispatcherQueue.CreateTimer();
+        _serviceLuxTimer.Interval = TimeSpan.FromSeconds(5);
+        _serviceLuxTimer.Tick += async (s, e) => await ShowServiceLuxAsync();
 
         try
         {
@@ -96,7 +102,11 @@ public partial class AutoSwitchViewModel : ObservableRecipient
             {
                 using var frame = _webcamPreview.Reader.TryAcquireLatestFrame();
                 double? lux = AmbientLightEstimator.EstimateWebcamLux(_webcamPreview, frame);
-                if (lux != null) SetCurrentLux(lux);
+                if (lux != null)
+                {
+                    _previewReadingTime = DateTime.UtcNow;
+                    SetCurrentLux(lux);
+                }
             }
             catch (Exception)
             {

@@ -457,6 +457,7 @@
                                     SizeChanged="IndicatorCanvas_SizeChanged">
                                     <FontIcon
                                         x:Name="CurrentLuxIndicator"
+                                        Visibility="{x:Bind ViewModel.HasCurrentLuxReading, Mode=OneWay}"
                                         FontSize="{StaticResource CaptionTextBlockFontSize}"
                                         Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                                         Glyph="&#xE96E;" />

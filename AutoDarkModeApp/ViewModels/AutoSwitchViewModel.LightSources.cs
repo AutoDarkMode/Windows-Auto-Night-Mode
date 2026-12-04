@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using Windows.Devices.Enumeration;
 using Windows.Media.Capture.Frames;
 
@@ -13,6 +14,9 @@ public partial class AutoSwitchViewModel : ObservableRecipient
 
     private bool _isLoadingWebcams;
     private DeviceWatcher? _webcamWatcher;
+    private bool _isWebcamErrorShown;
+    // When the preview measured the light level that is still shown
+    private DateTime _previewReadingTime;
 
     [ObservableProperty]
     public partial string? SelectedWebcamId { get; set; }
@@ -148,6 +152,7 @@ public partial class AutoSwitchViewModel : ObservableRecipient
             // The watcher already stopped or aborted
         }
         _webcamWatcher = null;
+        _serviceLuxTimer.Stop();
     }
 
     private void WebcamWatcher_Added(DeviceWatcher sender, DeviceInformation args)
@@ -178,12 +183,14 @@ public partial class AutoSwitchViewModel : ObservableRecipient
     {
         if (value)
         {
+            _isWebcamErrorShown = false;
+            _serviceLuxTimer.Stop();
             _ = StartWebcamPreviewAsync();
         }
         else
         {
             StopWebcamPreview();
-            SetCurrentLux(null);
+            StartServiceLux();
         }
     }
 
@@ -192,6 +199,9 @@ public partial class AutoSwitchViewModel : ObservableRecipient
     {
         if (_isInitializing) return;
 
+        _isWebcamErrorShown = false;
+        _previewReadingTime = default;
+        _serviceLuxTimer.Stop();
         bool isWebcamSourceShown = SelectedTriggerMode == SwitchTriggerMode.AmbientLight && SelectedAmbientLightSource == AmbientLightSource.Webcam;
         if (!isWebcamSourceShown)
         {
@@ -205,7 +215,11 @@ public partial class AutoSwitchViewModel : ObservableRecipient
                 SetCurrentLux(_lightSensor?.GetCurrentReading()?.IlluminanceInLux, _lightSensor == null ? AmbientLightMessage.NoSensor : AmbientLightMessage.NoReading);
                 break;
             case AmbientLightSource.Webcam:
-                if (!IsWebcamPreviewEnabled) SetCurrentLux(null);
+                if (!IsWebcamPreviewEnabled)
+                {
+                    SetCurrentLux(null);
+                    StartServiceLux();
+                }
                 break;
         }
     }
@@ -256,7 +270,40 @@ public partial class AutoSwitchViewModel : ObservableRecipient
         // The user may have turned the preview off meanwhile
         if (!IsWebcamPreviewEnabled) return;
         IsWebcamPreviewEnabled = false;
+        _isWebcamErrorShown = true;
+        _serviceLuxTimer.Stop();
         SetCurrentLux(null, message);
+    }
+
+    private void StartServiceLux()
+    {
+        _serviceLuxTimer.Start();
+        _ = ShowServiceLuxAsync();
+    }
+
+    // Shows what the service measured at its last check, unless the preview measured more recently
+    private async Task ShowServiceLuxAsync()
+    {
+        try
+        {
+            var reply = ApiResponse.FromString(await MessageHandler.Client.SendMessageAndGetReplyAsync(Command.AmbientLightReading));
+            bool isStillWanted = !IsWebcamPreviewEnabled && !_isWebcamErrorShown && _serviceLuxTimer.IsRunning;
+            if (!isStillWanted) return;
+            double? lux = null;
+            if (reply.StatusCode == StatusCode.Ok && double.TryParse(reply.Message, NumberStyles.Float, CultureInfo.InvariantCulture, out double reading))
+            {
+                lux = reading;
+            }
+            bool isNewerThanPreview = _previewReadingTime == default
+                || (lux != null && DateTime.Parse(reply.Details!, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind) > _previewReadingTime);
+            if (!isNewerThanPreview) return;
+            _previewReadingTime = default;
+            SetCurrentLux(lux);
+        }
+        catch (Exception)
+        {
+            // the service is not reachable, keep showing the last value
+        }
     }
 
     private void StopWebcamPreview()

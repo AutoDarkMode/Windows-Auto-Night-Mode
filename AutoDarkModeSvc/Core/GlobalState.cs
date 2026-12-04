@@ -249,10 +249,25 @@ public class AmbientLightState
     /// </summary>
     public Theme Requested { get; set; } = Theme.Unknown;
 
+    private double _lastLuxReading = -1;
+
     /// <summary>
     /// The last lux reading from the ambient light sensor (for re-evaluation on config change)
     /// </summary>
-    public double LastLuxReading { get; set; } = -1;
+    public double LastLuxReading
+    {
+        get => _lastLuxReading;
+        set
+        {
+            _lastLuxReading = value;
+            LastLuxReadingTime = DateTime.UtcNow;
+        }
+    }
+
+    /// <summary>
+    /// When <see cref="LastLuxReading"/> was taken
+    /// </summary>
+    public DateTime LastLuxReadingTime { get; private set; }
 
     /// <summary>
     /// Callback to trigger re-evaluation of lux against current thresholds

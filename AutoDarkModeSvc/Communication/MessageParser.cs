@@ -16,6 +16,7 @@
 #endregion
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using AutoDarkModeLib;
@@ -127,6 +128,18 @@ static class MessageParser
                             Message = "location service needs to be enabled"
                         }.ToString());
                     }
+                    break;
+                #endregion
+
+                #region AmbientLightReading
+                case Command.AmbientLightReading:
+                    double lastLux = state.AmbientLight.LastLuxReading;
+                    SendResponse(new ApiResponse()
+                    {
+                        StatusCode = lastLux >= 0 ? StatusCode.Ok : StatusCode.No,
+                        Message = lastLux >= 0 ? lastLux.ToString("R", CultureInfo.InvariantCulture) : null,
+                        Details = state.AmbientLight.LastLuxReadingTime.ToString("O", CultureInfo.InvariantCulture)
+                    }.ToString());
                     break;
                 #endregion
 

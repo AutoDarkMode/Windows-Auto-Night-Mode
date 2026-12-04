@@ -158,6 +158,14 @@ public static class Command
     [Includable]
     public const string GeolocatorIsUpdating = "--geolocator-is-updating";
 
+    /// <summary>
+    /// Gets the last light level the ambient light governor acted on <br/>
+    /// Returns an ApiResponse object as string with
+    /// StatusCode.Ok, the lux value as message and its UTC time as details if there is a reading
+    /// StatusCode.No if the governor has not measured anything yet
+    /// </summary>
+    public const string AmbientLightReading = "--ambient-light-reading";
+
     [Includable]
     public const string AddAutostart = "--add-autostart";
 

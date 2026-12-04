@@ -157,7 +157,9 @@ public partial class AutoSwitchViewModel : ObservableRecipient
 
     private Windows.Devices.Sensors.LightSensor? _lightSensor;
 
-    private bool _hasCurrentLuxReading;
+    // The arrow on the slider is hidden without a reading
+    [ObservableProperty]
+    public partial bool HasCurrentLuxReading { get; set; }
 
     // Shown in place of the light level when there is no reading
     public enum AmbientLightMessage
@@ -180,9 +182,9 @@ public partial class AutoSwitchViewModel : ObservableRecipient
     private void SetCurrentLux(double? lux, AmbientLightMessage message = AmbientLightMessage.NoReading)
     {
         // NaN or negative readings count as no reading
-        _hasCurrentLuxReading = lux is double value && AmbientLightEstimator.IsValidLux(value);
-        CurrentLuxReading = _hasCurrentLuxReading ? lux!.Value : 0;
-        CurrentLuxDescription = _hasCurrentLuxReading ? GetLuxDescription(CurrentLuxReading) : GetLocalizedMessage(message);
+        HasCurrentLuxReading = lux is double value && AmbientLightEstimator.IsValidLux(value);
+        CurrentLuxReading = HasCurrentLuxReading ? lux!.Value : 0;
+        CurrentLuxDescription = HasCurrentLuxReading ? GetLuxDescription(CurrentLuxReading) : GetLocalizedMessage(message);
         CurrentLuxSliderPercentage = LogarithmicLuxConverter.LuxToSlider(CurrentLuxReading);
         RemainingLuxSliderPercentage = 1000 - CurrentLuxSliderPercentage;
     }
@@ -190,7 +192,7 @@ public partial class AutoSwitchViewModel : ObservableRecipient
     [RelayCommand]
     private void AutoConfigure()
     {
-        if (!_hasCurrentLuxReading) return;
+        if (!HasCurrentLuxReading) return;
 
         double currentLux = CurrentLuxReading;
         double dark, light;

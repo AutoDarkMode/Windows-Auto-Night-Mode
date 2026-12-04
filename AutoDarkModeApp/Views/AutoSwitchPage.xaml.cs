@@ -27,8 +27,9 @@ public sealed partial class AutoSwitchPage : Page
     {
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         ViewModel.StopLocationStatusMonitoring();
-        ViewModel.StopWebcamMonitoring();
+        // Turning the preview off restarts the service reading, so stop that last
         ViewModel.IsWebcamPreviewEnabled = false;
+        ViewModel.StopWebcamMonitoring();
     }
 
     private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
