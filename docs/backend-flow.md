@@ -83,7 +83,7 @@ On every tick, ModuleTimer copies its module list and calls `Fire` on each modul
 | ProcessBlockListModule | Main | Looks for a running process with a main window from ProcessBlockList.ProcessNames | Adds ProcessBlockListModule while one runs |
 | GPUMonitorModule | Main | Samples the "GPU Engine" performance counters | Adds GPUMonitorModule when a switch approaches, removes it after GPUMonitoring.Samples samples under the threshold |
 | GeopositionUpdateModule | Geopos | Calls `LocationHandler.UpdateGeoposition` after the polling cooldown | No |
-| WeatherModule | Main | While the sun is up, gets the part of the clear sky daylight the weather lets through from `WeatherEstimator.FetchDaylightAsync` (Open-Meteo or Bing Weather, at most every Weather.IntervalMin minutes and only while the sun is 5 degrees or more above the horizon), compares it to Weather.DarkThreshold with a 10 point hysteresis, and sends a Resolve request with SwitchSource.WeatherModule when GlobalState.Weather.IsGloomy changes. After sunset IsGloomy is cleared | No |
+| WeatherModule | Main | While the sun is up, gets the part of the clear sky daylight the weather lets through from `WeatherEstimator.FetchDaylightAsync` (Open-Meteo or Bing Weather, at most every Weather.IntervalMin minutes and only while the sun is 15 degrees or more above the horizon), compares it to Weather.DarkThreshold with a 10 point hysteresis, and sends a Resolve request with SwitchSource.WeatherModule when GlobalState.Weather.IsGloomy changes. After sunset IsGloomy is cleared | No |
 | UpdaterModule | IO | Checks for updates | No |
 
 The three postpone modules differ in when they act. ProcessBlockListModule and GPUMonitorModule are dependency modules: their `EnableHook` calls `GlobalState.SwitchApproach.AddDependency`, and they only act around a switch. GPUMonitorModule starts sampling when GovernorModule sets ThemeSwitchApproaching. ProcessBlockListModule checks processes during that window, and keeps checking while its own postpone is still in the queue. Governors report a switch window only when SwitchApproach.DependenciesPresent is true, so without a dependency module registered there is no window at all. The governor section below shows the window sequence.
@@ -530,7 +530,7 @@ sequenceDiagram
     loop every main tick
         alt sun below the horizon
             WM->>WM: IsDaytime = false, IsGloomy = false
-        else sample due and sun 5 degrees or higher
+        else sample due and sun 15 degrees or higher
             WM->>WS: FetchDaylightAsync(lat, lon)
             WS-->>WM: part of the clear sky daylight
         end
