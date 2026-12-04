@@ -49,7 +49,7 @@ public static class WeatherEstimator
     private static readonly object WeatherLock = new();
     private static DateTime _lastRequest;
     private static (double Lat, double Lon, WeatherProvider Provider) _lastRequestKey;
-    private static double? _lastDaylight;
+    private static Task<double> _lastRequestTask;
 
     /// <summary>
     /// Returns the part of the clear sky daylight (0 to 1) the weather at the location lets through,
@@ -62,28 +62,24 @@ public static class WeatherEstimator
         if (!isValidLocation) throw new ArgumentOutOfRangeException(nameof(lat), $"invalid location {lat}, {lon}");
         if (!IsSunHighEnough(lat, lon, DateTime.UtcNow)) return null;
 
+        Task<double> request;
         lock (WeatherLock)
         {
             bool isRecentRequestForLocation = _lastRequestKey == (lat, lon, provider) && DateTime.Now - _lastRequest < TimeSpan.FromMinutes(MinimumIntervalMin);
-            if (isRecentRequestForLocation)
+            if (!isRecentRequestForLocation)
             {
-                return _lastDaylight ?? throw new InvalidOperationException("last weather request failed");
+                _lastRequest = DateTime.Now;
+                _lastRequestKey = (lat, lon, provider);
+                _lastRequestTask = provider switch
+                {
+                    WeatherProvider.Bing => FetchBingDaylightAsync(lat, lon),
+                    _ => FetchOpenMeteoDaylightAsync(lat, lon)
+                };
             }
-            _lastRequest = DateTime.Now;
-            _lastRequestKey = (lat, lon, provider);
-            _lastDaylight = null;
+            // callers within the interval share the request, also while it is still running or after it failed
+            request = _lastRequestTask;
         }
-
-        double daylight = provider switch
-        {
-            WeatherProvider.Bing => await FetchBingDaylightAsync(lat, lon),
-            _ => await FetchOpenMeteoDaylightAsync(lat, lon)
-        };
-        lock (WeatherLock)
-        {
-            _lastDaylight = daylight;
-        }
-        return daylight;
+        return await request;
     }
 
     /// <summary>
