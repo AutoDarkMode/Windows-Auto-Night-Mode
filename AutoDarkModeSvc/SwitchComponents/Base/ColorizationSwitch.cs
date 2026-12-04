@@ -77,19 +77,14 @@ internal class ColorizationSwitch : BaseComponent<ColorizationSwitchSettings>
         var sortOrderColCol = GlobalState.ManagedThemeFile.VisualStyles.ColorizationColor.Item2;
         bool prevAutoColorizationState = GlobalState.ManagedThemeFile.GetAutoColorizationState();
 
-        bool newAutoColorizationState = false;
-        switch (e.Theme)
+        bool newAutoColorizationState = e.Theme switch
         {
-            case Theme.Dark:
-                newAutoColorizationState = Settings.Component.DarkAutoColorization;
-                break;
-            case Theme.Light:
-                newAutoColorizationState = Settings.Component.LightAutoColorization;
-                break;
-        }
+            Theme.Dark => Settings.Component.DarkAutoColorization,
+            Theme.Light => Settings.Component.LightAutoColorization,
+            _ => false,
+        };
 
-        if (newAutoColorizationState) GlobalState.ManagedThemeFile.VisualStyles.AutoColorization = ("1", sortOrderAutoCol);
-        else GlobalState.ManagedThemeFile.VisualStyles.AutoColorization = ("0", sortOrderAutoCol);
+        GlobalState.ManagedThemeFile.VisualStyles.AutoColorization = (newAutoColorizationState ? "1" : "0", sortOrderAutoCol);
 
         if (prevAutoColorizationState != newAutoColorizationState)
         {
@@ -98,11 +93,8 @@ internal class ColorizationSwitch : BaseComponent<ColorizationSwitchSettings>
         }
 
         // if auto colorization is enabled the hex value doesn't matter, so the rest can be skipped.
-        // If auto col is or was disabled, then we need to process the hex values
-        if (newAutoColorizationState == true)
-        {
-            return;
-        }
+        // If auto colorization is or was disabled, then we need to process the hex values
+        if (newAutoColorizationState == true) return;
 
         var oldColor = GlobalState.ManagedThemeFile.VisualStyles.ColorizationColor.Item1.Replace("0X", "#");
         Regex hexValidator = new(Helper.Hegex);
