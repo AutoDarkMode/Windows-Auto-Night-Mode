@@ -136,7 +136,7 @@ public static class WeatherEstimator
     /// Models the part of the clear sky daylight (0 to 1) that reaches the ground.
     /// Haze: the extinction of the visibility (Koschmieder) beyond a clean atmosphere weakens the sunshine.
     /// Clouds: Kasten and Czeplak, G = Gclear * (1 - 0.75 * N^3.4), blended with the cloudiness the UV index implies once the sun is high enough to read it.
-    /// Precipitation: rain and storm clouds pass less light than the average cloud of their cover, so they cap the cloud transmission.
+    /// Precipitation: rain and storm clouds pass less light than the average cloud of their cover, so they cap the cloud transmission, the more the cloud cover is closed the fuller.
     /// </summary>
     public static double EstimateDaylight(double sunHeightRad, double cloudFraction, double? visibilityKm, double? uvIndex, string weatherCode)
     {
@@ -153,7 +153,9 @@ public static class WeatherEstimator
         {
             cloudTransmission = 0.5 * cloudTransmission + 0.5 * Math.Clamp(uvIndex.Value / clearSkyUv, 0, 1);
         }
-        cloudTransmission = Math.Min(cloudTransmission, GetPrecipitationCap(weatherCode));
+        // the cap holds under an overcast sky, a mostly open sky only weakens it in proportion to the cover
+        double precipitationCap = 1 - (1 - GetPrecipitationCap(weatherCode)) * clouds;
+        cloudTransmission = Math.Min(cloudTransmission, precipitationCap);
 
         // aerosol optical depth is about the extinction coefficient times the aerosol layer height, the global radiation only loses about half of what the direct beam loses
         double airMass = 1 / (sinHeight + 0.50572 * Math.Pow(6.07995 + sunHeightRad * 180 / Math.PI, -1.6364));
