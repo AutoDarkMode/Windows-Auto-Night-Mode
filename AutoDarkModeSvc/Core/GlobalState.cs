@@ -273,6 +273,11 @@ public class AmbientLightState
     /// Callback to trigger re-evaluation of lux against current thresholds
     /// </summary>
     public Action ReEvaluateCallback { get; set; } = () => { };
+
+    /// <summary>
+    /// Callback to measure the light level anew after a pause
+    /// </summary>
+    public Action ResumeCallback { get; set; } = () => { };
 }
 
 public class WeatherState

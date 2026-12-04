@@ -180,6 +180,23 @@ static class ThemeManager
     }
 
     /// <summary>
+    /// Checks the conditions again once the last pause has ended, and keeps or flips the theme accordingly.
+    /// Does nothing while another postpone is still queued
+    /// </summary>
+    public static void ResumeAfterPause()
+    {
+        if (state.PostponeManager.IsPostponed) return;
+
+        Logger.Info("pause ended, checking the conditions");
+        // has to run before the switch request, which would otherwise act on the light level from before the pause
+        if (builder.Config.AutoThemeSwitchingEnabled && builder.Config.Governor == Governor.AmbientLight)
+        {
+            state.AmbientLight.ResumeCallback();
+        }
+        RequestSwitch(new(SwitchSource.Manual));
+    }
+
+    /// <summary>
     /// Switches the theme and postpones the automatic switch once until the next switching window is reached
     /// If no argument is specified, it will swap the currently active theme
     /// </summary>

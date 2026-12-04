@@ -96,21 +96,7 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
         }
 
         // Re-evaluate current lux against thresholds (handles config changes)
-        if (_sensor != null)
-        {
-            try
-            {
-                var reading = _sensor.GetCurrentReading();
-                if (reading != null)
-                {
-                    EvaluateLuxReading(reading.IlluminanceInLux);
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Debug(ex, "could not get current light sensor reading:");
-            }
-        }
+        EvaluateSensorReading();
 
         if (init)
         {
@@ -137,6 +123,43 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
         }
 
         return new(false, new(SwitchSource.AmbientLightSensorModule, state.AmbientLight.Requested));
+    }
+
+    private void EvaluateSensorReading()
+    {
+        if (_sensor == null) return;
+        try
+        {
+            var reading = _sensor.GetCurrentReading();
+            if (reading != null)
+            {
+                EvaluateLuxReading(reading.IlluminanceInLux);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Debug(ex, "could not get current light sensor reading:");
+        }
+    }
+
+    /// <summary>
+    /// Starts over from the active theme, which may have been toggled during the pause,
+    /// so it only flips if a new light level crosses a threshold
+    /// </summary>
+    private void ResumeFromPause()
+    {
+        CancelPendingThemeChange();
+        _instantSwitchWindowPending = false;
+        currentTheme = state.InternalTheme;
+        state.AmbientLight.Requested = currentTheme;
+        state.AmbientLight.LastLuxReading = -1;
+
+        if (_source == AmbientLightSource.Webcam)
+        {
+            OnSampleTimer(_sampleTimer, null);
+            return;
+        }
+        EvaluateSensorReading();
     }
 
     private void EvaluateLuxReading(double lux)
@@ -372,6 +395,7 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
 
         // Register callback for config change re-evaluation
         state.AmbientLight.ReEvaluateCallback = ReEvaluateWithCurrentConfig;
+        state.AmbientLight.ResumeCallback = ResumeFromPause;
 
         _source = builder.Config.AmbientLight.Source;
         if (_source == AmbientLightSource.Webcam)

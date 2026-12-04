@@ -338,6 +338,7 @@ static class MessageParser
                 case Command.ToggleSkipNext:
                     Logger.Info("signal received: toggle skip next switch");
                     bool enabled = state.PostponeManager.ToggleSkipNextSwitch();
+                    if (!enabled) ThemeManager.ResumeAfterPause();
                     SendResponse(new ApiResponse()
                     {
                         StatusCode = StatusCode.Ok,
@@ -360,6 +361,7 @@ static class MessageParser
                 #region ClearPostponeQueue
                 case Command.ClearPostponeQueue:
                     state.PostponeManager.RemoveUserClearablePostpones();
+                    ThemeManager.ResumeAfterPause();
                     SendResponse(new ApiResponse()
                     {
                         StatusCode = StatusCode.Ok
