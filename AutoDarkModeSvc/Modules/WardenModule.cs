@@ -39,7 +39,7 @@ public class WardenModule : AutoDarkModeModule
     /// This module registers and deregisters modules automatically based on the AutoDarkModeConfiguration
     /// </summary>
     /// <param name="name">unique name of the module</param>
-    public WardenModule(string name, List<ModuleTimer> timers, bool fireOnRegistration) : base(name, fireOnRegistration)
+    internal WardenModule(string name, List<ModuleTimer> timers, bool fireOnRegistration) : base(name, fireOnRegistration)
     {
         ConfigBuilder = AdmConfigBuilder.Instance();
         State = GlobalState.Instance();
