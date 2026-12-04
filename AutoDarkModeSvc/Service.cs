@@ -49,7 +49,6 @@ class Service : Form
     private AdmConfigMonitor ConfigMonitor { get; }
     private AdmConfigBuilder Builder { get; } = AdmConfigBuilder.Instance();
     GlobalState state = GlobalState.Instance();
-    private Process launchedApp;
 
 
     public readonly ToolStripMenuItem forceDarkMenuItem = new();
@@ -459,23 +458,13 @@ class Service : Form
             {
                 if (e.Button == MouseButtons.Left)
                 {
-                    // A double-click sends two MouseDown events. The app only takes the mutex once it
-                    // has booted, so the second click would otherwise start a second instance.
-                    if (launchedApp is { HasExited: false })
-                    {
-                        if (launchedApp.MainWindowHandle != IntPtr.Zero)
-                        {
-                            WindowHelper.BringProcessToFront(launchedApp);
-                        }
-                    }
-                    else if (appMutex.WaitOne(TimeSpan.FromMilliseconds(50), false))
+                    if (appMutex.WaitOne(TimeSpan.FromMilliseconds(50), false))
                     {
                         Console.WriteLine("Start App");
-                        launchedApp?.Dispose();
-                        launchedApp = new();
-                        launchedApp.StartInfo.UseShellExecute = false;
-                        launchedApp.StartInfo.FileName = Helper.ExecutionPathApp;
-                        launchedApp.Start();
+                        using Process app = new();
+                        app.StartInfo.UseShellExecute = false;
+                        app.StartInfo.FileName = Helper.ExecutionPathApp;
+                        app.Start();
                         appMutex.ReleaseMutex();
                     }
                     else
