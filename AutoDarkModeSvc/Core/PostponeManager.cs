@@ -34,66 +34,33 @@ public class PostponeManager
     private List<IAutoDarkModeModule> CallbackModules { get; } = new();
     private GlobalState state;
 
-    public PostponeManager(GlobalState state)
-    {
-        this.state = state;
-    }
+    public PostponeManager(GlobalState state) => this.state = state;
 
-    public int Count
-    {
-        get { return PostponeQueue.Count; }
-    }
+    // ### Queue state ###
 
-    public int CountUserClearable
-    {
-        get { return PostponeQueue.Count(x => x.IsUserClearable); }
-    }
+    public int Count => PostponeQueue.Count;
+
+    public int CountUserClearable => PostponeQueue.Count(x => x.IsUserClearable);
 
     /// <summary>
     /// Checks if a full theme switch skip is currently queued
     /// </summary>
     /// <returns>True if a skip is queued; false otherwise</returns>
-    public bool IsSkipNextSwitch
-    {
-        get
-        {
-            if (PostponeQueue.Any(x => x.Reason == Helper.PostponeItemPauseAutoSwitch))
-                return true;
-            return false;
-        }
-    }
+    public bool IsSkipNextSwitch => PostponeQueue.Any(x => x.Reason == Helper.PostponeItemPauseAutoSwitch);
 
     /// <summary>
     /// Checks if a timed user delay is currently queued
     /// </summary>
     /// <returns>True if a delay is queued; false otherwise</returns>
-    public bool IsUserDelayed
-    {
-        get
-        {
-            if (PostponeQueue.Any(x => x.Reason == Helper.PostponeItemDelayAutoSwitch))
-                return true;
-            return false;
-        }
-    }
+    public bool IsUserDelayed => PostponeQueue.Any(x => x.Reason == Helper.PostponeItemDelayAutoSwitch);
+
     /// <summary>
     /// Checks if a grace period for theme switching is currently active
     /// </summary>
     /// <returns>True if a grace period item is queued; false otherwise</returns>
-    public bool IsGracePeriod
-    {
-        get
-        {
-            if (PostponeQueue.Any(x => x.Reason == Helper.PostponeItemDelayGracePeriod))
-                return true;
-            return false;
-        }
-    }
+    public bool IsGracePeriod => PostponeQueue.Any(x => x.Reason == Helper.PostponeItemDelayGracePeriod);
 
-    public bool IsPostponed
-    {
-        get { return PostponeQueue.Count > 0; }
-    }
+    public bool IsPostponed => PostponeQueue.Count > 0;
 
     /// <summary>
     /// Checks if any postpone other than the given reasons is currently queued. <br/>
@@ -107,6 +74,8 @@ public class PostponeManager
         return PostponeQueue.Any(x => !reasons.Contains(x.Reason));
     }
 
+    // ### Queue operations ###
+
     /// <summary>
     /// Adds a new blocking reason to the postpone queue
     /// </summary>
@@ -114,10 +83,8 @@ public class PostponeManager
     /// <returns>True if element is not present in postpone queue and has been added successfully</returns>
     public bool Add(PostponeItem item)
     {
-        if (PostponeQueue.Any(x => x.Reason == item.Reason))
-        {
-            return false;
-        }
+        if (PostponeQueue.Any(x => x.Reason == item.Reason)) return false;
+
         PostponeQueue.Add(item);
         try
         {
@@ -127,6 +94,7 @@ public class PostponeManager
         {
             Logger.Error(ex, $"failed adding {item.Reason} postpone item to queue: ");
         }
+
         Logger.Debug($"added {item} to postpone queue: [{string.Join(", ", PostponeQueue)}]");
         state.UpdateNotifyIcon(builder);
         return true;
@@ -142,14 +110,13 @@ public class PostponeManager
     public bool Remove(string reason)
     {
         bool lastElement = PostponeQueue.Count == 1;
-        PostponeItem item = PostponeQueue.Where(x => x.Reason == reason).FirstOrDefault();
-        if (item == null)
-        {
-            return false;
-        }
+        PostponeItem item = PostponeQueue.FirstOrDefault(x => x.Reason == reason);
+        if (item == null) return false;
         if (item.Expires) item.CancelExpiry();
+
         bool result = PostponeQueue.Remove(item);
         if (result) Logger.Debug($"removed {reason} from postpone queue: [{string.Join(", ", PostponeQueue)}]");
+
         if (!IsPostponed && lastElement)
         {
             Logger.Info("postpone queue cleared");
@@ -172,14 +139,31 @@ public class PostponeManager
         toClear.ForEach(i => Remove(i.Reason));
     }
 
-    public PostponeItem GetSkipNextSwitchItem()
+    public void RemoveUserClearablePostpones()
     {
-        return PostponeQueue.Where(x => x.Reason == Helper.PostponeItemPauseAutoSwitch).FirstOrDefault();
+        List<PostponeItem> toClear = PostponeQueue.Select(i =>
+        {
+            if (i.IsUserClearable)
+            {
+                if (i.Expires) i.CancelExpiry();
+                return i;
+            }
+            return null;
+        }).Where(i => i != null).ToList();
+
+        toClear.ForEach(i => Remove(i.Reason));
     }
 
     public PostponeItem Get(string reason)
     {
-        return PostponeQueue.Where(x => x.Reason == reason).FirstOrDefault();
+        return PostponeQueue.FirstOrDefault(x => x.Reason == reason);
+    }
+
+    // ### Skip next switch ###
+
+    public PostponeItem GetSkipNextSwitchItem()
+    {
+        return PostponeQueue.FirstOrDefault(x => x.Reason == Helper.PostponeItemPauseAutoSwitch);
     }
 
     /// <summary>
@@ -193,45 +177,58 @@ public class PostponeManager
             RemoveSkipNextSwitch();
             return false;
         }
+
         AddSkipNextSwitch();
         return true;
     }
 
     /// <summary>
-    /// Calculates when the nextswitch postpone should expire when the time module is used
+    /// Calculates when the next switch postpone should expire when the time module is used
     /// </summary>
-    /// <param name="overrideTheme">Optional: If you would like to calculate the postpone expiry for a specific active theme, pass the theme here</param>
-    /// <returns>The time the next switch should expire and the skiptype as a tuple, or an empty datetime object if that information is unavailable</returns>
+    /// <param name="overrideTheme">Optional: Calculate the postpone expiry for a specific active theme, pass the theme here</param>
+    /// <returns>The time the next switch should expire and the SkipType as a tuple, or an empty datetime object if that information is unavailable</returns>
     public (DateTime, SkipType) GetSkipNextSwitchExpiryTime(Theme overrideTheme = Theme.Unknown)
     {
         Theme newTheme = overrideTheme == Theme.Unknown ? state.InternalTheme : overrideTheme;
 
-        if (builder.Config.Governor != Governor.Default) return (new(), state.NightLight.Requested == Theme.Light ? SkipType.UntilSunrise : SkipType.UntilSunset);
+        if (builder.Config.Governor != Governor.Default)
+        {
+            return (new(), state.NightLight.Requested == Theme.Light ? SkipType.UntilSunrise : SkipType.UntilSunset);
+        }
 
-        TimedThemeState ts = new();
+        TimedThemeState tts = new();
         DateTime nextSwitchAdjusted;
         SkipType skipType;
 
         // postpone for longer if current theme is correct while performed when postpone is engaged.
-        if (ts.TargetTheme == newTheme)
+        if (tts.TargetTheme == newTheme)
         {
-            if (ts.TargetTheme == Theme.Light)
+            switch (tts.TargetTheme)
             {
-                nextSwitchAdjusted = ts.AdjustedSunrise;
-                skipType = SkipType.UntilSunrise;
-            }
-            else
-            {
-                nextSwitchAdjusted = ts.AdjustedSunset;
-                skipType = SkipType.UntilSunset;
+                case Theme.Light:
+                    nextSwitchAdjusted = tts.AdjustedSunrise;
+                    skipType = SkipType.UntilSunrise;
+                    break;
+                default:
+                    nextSwitchAdjusted = tts.AdjustedSunset;
+                    skipType = SkipType.UntilSunset;
+                    break;
             }
         }
         else
         {
-            nextSwitchAdjusted = ts.NextSwitchTime;
-            if (ts.TargetTheme == Theme.Light) skipType = SkipType.UntilSunset;
-            else skipType = SkipType.UntilSunrise;
+            nextSwitchAdjusted = tts.NextSwitchTime;
+            switch (tts.TargetTheme)
+            {
+                case Theme.Light:
+                    skipType = SkipType.UntilSunset;
+                    break;
+                default:
+                    skipType = SkipType.UntilSunrise;
+                    break;
+            }
         }
+
         if (DateTime.Compare(nextSwitchAdjusted, DateTime.Now) < 0)
         {
             nextSwitchAdjusted = new DateTime(
@@ -242,11 +239,13 @@ public class PostponeManager
                 nextSwitchAdjusted.Minute,
                 nextSwitchAdjusted.Second);
         }
+
         if (DateTime.Compare(nextSwitchAdjusted, DateTime.Now) < 0)
         {
             // Delay by one second to create overlap. This avoids that the theme switches back too early
             nextSwitchAdjusted = nextSwitchAdjusted.AddDays(1);
         }
+
         return (nextSwitchAdjusted, skipType);
     }
 
@@ -256,22 +255,32 @@ public class PostponeManager
     public void AddSkipNextSwitch()
     {
         (DateTime nextSwitchAdjusted, SkipType skipType) = GetSkipNextSwitchExpiryTime();
-        if (builder.Config.Governor == Governor.Default)
+        switch (builder.Config.Governor)
         {
-            PostponeItem item = new(Helper.PostponeItemPauseAutoSwitch, nextSwitchAdjusted.AddSeconds(1), skipType);
-            Add(item);
-        }
-        else if (builder.Config.Governor == Governor.NightLight)
-        {
-            PostponeItem item = new(Helper.PostponeItemPauseAutoSwitch);
-            item.SkipType = skipType;
-            Add(item);
-        }
-        else if (builder.Config.Governor == Governor.AmbientLight)
-        {
-            // Ambient light has no day/night concept, so pause for a fixed hour after a manual pause
-            PostponeItem item = new(Helper.PostponeItemPauseAutoSwitch, DateTime.Now.AddHours(1), SkipType.Unspecified);
-            Add(item);
+            case Governor.Default:
+            {
+                PostponeItem item = new(Helper.PostponeItemPauseAutoSwitch, nextSwitchAdjusted.AddSeconds(1), skipType);
+                Add(item);
+                break;
+            }
+
+            case Governor.NightLight:
+            {
+                PostponeItem item = new(Helper.PostponeItemPauseAutoSwitch)
+                {
+                    SkipType = skipType
+                };
+                Add(item);
+                break;
+            }
+
+            case Governor.AmbientLight:
+            {
+                // Ambient light has no day/night concept, so pause for a fixed hour after a manual pause
+                PostponeItem item = new(Helper.PostponeItemPauseAutoSwitch, DateTime.Now.AddHours(1), SkipType.Unspecified);
+                Add(item);
+                break;
+            }
         }
     }
 
@@ -279,42 +288,43 @@ public class PostponeManager
     /// If a next switch skip is active, this method should be called 
     /// to update the switch time to compensate for user or geolocator-adjusted suntimes. <br/>
     /// Calling this method when there was no change in expiry time, or if the skip is inactive will do nothing
-    /// and is safe to call
+    /// and is safe to call.
     /// </summary>
 
     [MethodImpl(MethodImplOptions.Synchronized)]
     public void UpdateSkipNextSwitchExpiry()
     {
-        PostponeItem item = PostponeQueue.Where(x => x.Reason == Helper.PostponeItemPauseAutoSwitch).FirstOrDefault();
+        PostponeItem item = PostponeQueue.FirstOrDefault(x => x.Reason == Helper.PostponeItemPauseAutoSwitch);
         if (item != null)
         {
             (DateTime nextSwitchAdjusted, SkipType skipType) = GetSkipNextSwitchExpiryTime();
-            if (builder.Config.Governor == Governor.Default)
+            switch (builder.Config.Governor)
             {
-                if (item.Expiry.HasValue)
-                {
-                    nextSwitchAdjusted = nextSwitchAdjusted.AddSeconds(1);
-                    if (DateTime.Compare(nextSwitchAdjusted, item.Expiry.Value) != 0)
+                case Governor.Default:
+                    if (item.Expiry.HasValue)
                     {
-                        item.UpdateExpiryTime(nextSwitchAdjusted, skipType);
+                        nextSwitchAdjusted = nextSwitchAdjusted.AddSeconds(1);
+                        if (DateTime.Compare(nextSwitchAdjusted, item.Expiry.Value) != 0)
+                        {
+                            item.UpdateExpiryTime(nextSwitchAdjusted, skipType);
+                        }
                     }
-                }
-                else
-                {
-                    item.UpdateExpiryTime(nextSwitchAdjusted.AddSeconds(1), skipType);
-                }
-            }
-            else if (builder.Config.Governor == Governor.NightLight && item.Expires)
-            {
-                item.CancelExpiry();
-                item.SkipType = skipType;
+                    else
+                    {
+                        item.UpdateExpiryTime(nextSwitchAdjusted.AddSeconds(1), skipType);
+                    }
+                    break;
+                case Governor.NightLight when item.Expires:
+                    item.CancelExpiry();
+                    item.SkipType = skipType;
+                    break;
             }
         }
     }
 
     public void RemoveSkipNextSwitch()
     {
-        PostponeItem item = PostponeQueue.Where(x => x.Reason == Helper.PostponeItemPauseAutoSwitch).FirstOrDefault();
+        PostponeItem item = PostponeQueue.FirstOrDefault(x => x.Reason == Helper.PostponeItemPauseAutoSwitch);
         if (item != null)
         {
             if (item.Expires) item.CancelExpiry();
@@ -336,19 +346,7 @@ public class PostponeManager
         items.ForEach(i => { if (i.Expires) i.SyncExpiryWithSystemClock(); });
     }
 
-    public void RemoveUserClearablePostpones()
-    {
-        List<PostponeItem> toClear = PostponeQueue.Select(i =>
-        {
-            if (i.IsUserClearable)
-            {
-                if (i.Expires) i.CancelExpiry();
-                return i;
-            }
-            return null;
-        }).Where(i => i != null).ToList();
-        toClear.ForEach(i => Remove(i.Reason));
-    }
+    // ### Callback modules ###
 
     /// <summary>
     /// Registers a callback module with the postpone queueing system
@@ -357,10 +355,8 @@ public class PostponeManager
     /// <returns>true if adding the module was successful; false if the module already exists</returns>
     public bool RegisterCallbackModule(IAutoDarkModeModule module)
     {
-        if (CallbackModules.Contains(module))
-        {
-            return false;
-        }
+        if (CallbackModules.Contains(module)) return false;
+
         Logger.Debug($"registering module {module.Name} for callback");
         CallbackModules.Add(module);
         return true;
@@ -375,20 +371,22 @@ public class PostponeManager
     {
         if (CallbackModules.Remove(module))
         {
-            Logger.Debug($"deregistering module {module.Name} for callback ");
+            Logger.Debug($"deregistering module {module.Name} for callback");
             return true;
         }
         return false;
     }
 
+    // ### Persistence ###
+
     public PostponeQueueDto MakeQueueDto()
     {
-        List<PostponeItemDto> itemDtos = new();
+        List<PostponeItemDto> itemDtoList = new();
         PostponeQueue.ForEach(i =>
         {
-            itemDtos.Add(new(i.Reason, expiry: i.Expiry, i.Expires, i.SkipType, i.IsUserClearable));
+            itemDtoList.Add(new(i.Reason, expiry: i.Expiry, i.Expires, i.SkipType, i.IsUserClearable));
         });
-        return new(itemDtos);
+        return new(itemDtoList);
     }
 
     public void GetPostponesFromDisk()
@@ -397,11 +395,15 @@ public class PostponeManager
         {
             builder.LoadPostponeData();
             if (builder.PostponeData.InternalThemeAtExit != Theme.Unknown)
+            {
                 state.InternalTheme = builder.PostponeData.InternalThemeAtExit;
+            }
+
             if (builder.PostponeData.Queue.Items.Count > 0)
             {
                 Logger.Info("restoring postpone queue from disk");
             }
+
             List<PostponeItem> items = builder.PostponeData.Queue.Items.Where(i =>
             {
                 if (i.Expires)
@@ -410,16 +412,17 @@ public class PostponeManager
                 }
                 else if (i.SkipType != SkipType.Unspecified)
                 {
-                    // only keep previous night light postpone if the skiptype and state is reversed
+                    // only keep previous night light postpone if the SkipType and state is reversed.
                     // This way, switches will properly get delayed.
                     bool nightLightEnabled = RegistryHandler.IsNightLightEnabled();
+
                     // if last modified is older than 24 hours, don't keep it because then the user has spent more than one day away from their computer
-                    // and the postpone is very likely not relevant anymore
+                    // and the postpone is very likely not relevant anymore.
                     if (builder.PostponeData.LastModified.CompareTo(DateTime.Now.AddDays(-1)) < 1)
                     {
                         return false;
                     }
-                    // if night light has been toggled in the absence of the user (for example due to a system shutdown remove the postpone
+                    // if night light has been toggled in the absence of the user (for example due to a system shutdown) remove the postpone
                     else if (i.SkipType == SkipType.UntilSunset && !nightLightEnabled && builder.PostponeData.InternalThemeAtExit == Theme.Light)
                     {
                         return false;
@@ -436,7 +439,9 @@ public class PostponeManager
                 }
                 return false;
             }).Select(i => new PostponeItem(i)).ToList();
+
             items.ForEach(i => { if (i.Expiry > DateTime.Now.AddSeconds(5)) Add(i); });
+
             builder.PostponeData.Queue = new();
             builder.PostponeData.InternalThemeAtExit = Theme.Unknown;
             builder.SavePostponeData();
@@ -473,10 +478,9 @@ public class PostponeManager
         }
     }
 
-    public override string ToString()
-    {
-        return $"[{string.Join(", ", PostponeQueue)}]";
-    }
+    // ### Overrides ###
+
+    public override string ToString() => $"[{string.Join(", ", PostponeQueue)}]";
 }
 
 
@@ -487,15 +491,9 @@ public class PostponeItem
     public bool IsUserClearable { get; }
     public DateTime? Expiry { get; private set; }
     private Task Task { get; set; }
-    CancellationTokenSource CancelTokenSource { get; set; } = new CancellationTokenSource();
+    private CancellationTokenSource CancelTokenSource { get; set; } = new CancellationTokenSource();
     public SkipType SkipType { get; set; } = SkipType.Unspecified;
-    public bool Expires
-    {
-        get
-        {
-            return Expiry != null && Task != null && !Task.IsCompleted;
-        }
-    }
+    public bool Expires => Expiry != null && Task != null && !Task.IsCompleted;
 
     public PostponeItem(PostponeItemDto dto)
     {
@@ -555,6 +553,7 @@ public class PostponeItem
     public void SyncExpiryWithSystemClock()
     {
         if (Expiry == null) return;
+
         DateTime expiryUnwrapped = Expiry.Value;
         // if the expiry time is in the past we need to cancel it
         if (DateTime.Compare(expiryUnwrapped, DateTime.Now) <= 0)
@@ -577,12 +576,16 @@ public class PostponeItem
     public void StartExpiry(bool suppressLaunchMessage = false)
     {
         if (Expiry == null) return;
+
         DateTime expiryUnwrapped = Expiry.Value;
+
         if (!suppressLaunchMessage) Logger.Info($"{Reason} will expire at {Expiry:dd.MM.yyyy HH:mm:ss}");
+
         if (DateTime.Compare(expiryUnwrapped, DateTime.Now) > 0)
         {
             TimeSpan delay = expiryUnwrapped - DateTime.Now;
             CancellationToken token = CancelTokenSource.Token;
+
             Task = Task.Delay(delay, token).ContinueWith(o =>
             {
                 if (token.IsCancellationRequested)
@@ -611,8 +614,5 @@ public class PostponeItem
         }
     }
 
-    public override string ToString()
-    {
-        return Reason;
-    }
+    public override string ToString() => Reason;
 }

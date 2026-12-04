@@ -30,30 +30,41 @@ namespace AutoDarkModeSvc.Core;
 
 public class GlobalState
 {
+    // ### Fields ###
+
     private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
     private static readonly GlobalState state = new();
+
+    private Theme requestedTheme = Theme.Unknown;
+    private WardenModule Warden { get; set; }
+    private NotifyIcon NotifyIcon { get; set; }
+    private bool configIsUpdating;
+    private bool geolocatorIsUpdating;
+
+    // ### Constructor ###
+
     public static GlobalState Instance()
     {
         return state;
     }
+
     protected GlobalState()
     {
         PostponeManager = new(this);
     }
 
-    private WardenModule Warden { get; set; }
+    // ### Properties ###
 
-    public Theme _requestedTheme = Theme.Unknown;
     /// <summary>
-    /// The theme that Auto Dark Mode has set last and that reflects the current theme state within the Service
-    /// The internal theme may be pending fór a short time before a theme switch is fully applied
+    /// The theme that Auto Dark Mode has set last and that reflects the current theme state within the Service.
+    /// The internal theme may be pending for a short time before a theme switch is fully applied.
     /// </summary>
     public Theme InternalTheme
     {
-        get => _requestedTheme;
+        get => requestedTheme;
         set
         {
-            _requestedTheme = value;
+            requestedTheme = value;
             try
             {
                 UpdateNotifyIcon(AdmConfigBuilder.Instance());
@@ -64,49 +75,52 @@ public class GlobalState
             }
         }
     }
+
     public Theme ForcedTheme { get; set; } = Theme.Unknown;
-    public string UnmanagedActiveThemePath { get; set; } = "";
+    public string UnmanagedActiveThemePath { get; set; } = string.Empty;
     public ThemeFile ManagedThemeFile { get; } = new(Helper.ManagedThemePath);
     public PostponeManager PostponeManager { get; }
     public NightLight NightLight { get; } = new();
     public AmbientLightState AmbientLight { get; } = new();
     public WeatherState Weather { get; } = new();
     public SystemIdleModuleState SystemIdleModuleState { get; } = new();
-    public bool InitSyncSwitchPerformed { get; set; } = false;
-    private NotifyIcon NotifyIcon { get; set; }
+    public bool InitSyncSwitchPerformed { get; set; }
     public Dictionary<string, string> LearnedThemeNames { get; } = new();
     public EventWaitHandle ConfigIsUpdatingWaitHandle { get; } = new ManualResetEvent(true);
     public SwitchApproach SwitchApproach { get; } = new();
-    private bool configIsUpdating;
+
     public bool ConfigIsUpdating
     {
-        get { return configIsUpdating; }
+        get => configIsUpdating;
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]
-        set { configIsUpdating = value; }
+        set => configIsUpdating = value;
     }
 
-    private bool geolocatorIsUpdating;
     public bool GeolocatorIsUpdating
     {
-        get { return geolocatorIsUpdating; }
+        get => geolocatorIsUpdating;
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]
-        set { geolocatorIsUpdating = value; }
+        set => geolocatorIsUpdating = value;
     }
 
     /// <summary>
-    /// Setting this value to true will skip the next config reload event when it has been saved
-    /// The setting will return to false after the first save
+    /// Setting this value to true will skip the next config reload event when it has been saved.
+    /// The setting will return to false after the first save.
     /// </summary>
     public bool SkipConfigFileReload { get; set; }
+
     public string CurrentWallpaperPath { get; set; }
 
+    // ### Methods ###
+
     /// <summary>
-    /// This method is responsible for updating the internal UnmanagedActiveThemePath variable. <br/>
-    /// Without this ADM would have no idea if the applied theme is correct. <br/>
-    /// We append an UnmanagedOriginalName entry to each of adm's light or dark unmanaged theme
-    /// file. <br/> That tells us on what theme file it was based on. This way we can prevent unnecessary theme switches <br/>
+    /// Refreshes the internal unmanaged theme path.
+    ///
+    /// Without this, ADM cannot determine whether the applied theme is correct.
+    /// An UnmanagedOriginalName entry is added to each unmanaged light/dark theme file.
+    /// This identifies the source theme and prevents unnecessary theme switches.
     /// Appending this extra parameter is done in ThemeHandler.ApplyTheme
     /// </summary>
     /// <param name="config">current adm config object</param>
@@ -118,9 +132,9 @@ public class GlobalState
             {
                 UnmanagedActiveThemePath = RegistryHandler.GetActiveThemePath();
 
-                // for unmanaged with flags we need to set the unmanagedactivethemepath to our internal names
+                // For unmanaged with flags we need to set the UnmanagedActiveThemePath to our internal names.
                 // This is because when using apply flags, the theme is reported as custom. However, our UnmanagedOriginalName
-                // persists because we have set it originally when applying the theme, so if we read that then we are aware of the origin theme
+                // persists because we have set it originally when applying the theme, so if we read that then we are aware of the origin theme.
                 if (config.WindowsThemeMode.ApplyFlags != null && config.WindowsThemeMode.ApplyFlags.Count > 0)
                 {
                     string customPath = Path.Combine(Helper.UserThemesFolderPath, "Custom.theme");
@@ -140,17 +154,17 @@ public class GlobalState
                         {
                             UnmanagedActiveThemePath = Helper.UnmanagedLightThemePath;
                         }
-                        Logger.Debug($"refresh theme state with apply flags enabled, active theme: {(UnmanagedActiveThemePath == "" ? "undefined" : UnmanagedActiveThemePath)}");
+                        Logger.Debug($"refresh theme state with apply flags enabled, active theme: {(UnmanagedActiveThemePath == string.Empty ? "undefined" : UnmanagedActiveThemePath)}");
                     }
                 }
-                // for unmanaged without applyflags
+                // For unmanaged without ApplyFlags
                 else
                 {
                     bool unmanagedLight = UnmanagedActiveThemePath.Equals(Helper.UnmanagedLightThemePath);
                     bool unmanagedDark = UnmanagedActiveThemePath.Equals(Helper.UnmanagedDarkThemePath);
 
-                    // check if an unmanaged theme is active. If so, extract the original name from the theme path
-                    // This way, we know which origin theme is active and don't have to switch
+                    // Check if an unmanaged theme is active. If so, extract the original name from the theme path.
+                    // This way, we know which origin theme is active and don't have to switch.
                     if (unmanagedLight)
                     {
                         string displayNameUnmanaged = ThemeFile.GetOriginalNameFromRaw(Helper.UnmanagedLightThemePath);
@@ -167,7 +181,7 @@ public class GlobalState
                         (_, _, string displayNameSource) = ThemeFile.GetDisplayNameFromRaw(config.WindowsThemeMode.DarkThemePath);
                         if (displayNameUnmanaged != displayNameSource)
                         {
-                            Logger.Debug($"detected change in unmanaged light theme, new origin: {config.WindowsThemeMode.DarkThemePath}");
+                            Logger.Debug($"detected change in unmanaged dark theme, new origin: {config.WindowsThemeMode.DarkThemePath}");
                             UnmanagedActiveThemePath = "";
                         }
                     }
@@ -180,7 +194,7 @@ public class GlobalState
         }
         else
         {
-            // we're only reading here, so we can't apply the theme fix safely
+            // We're only reading here, so we can't apply the theme fix safely
             ManagedThemeFile.SyncWithActiveTheme(patch: false, keepDisplayNameAndGuid: false, logging: true);
         }
     }
@@ -202,14 +216,11 @@ public class GlobalState
         string themeState = "";
         if (InternalTheme != Theme.Unknown)
         {
-            if (InternalTheme == Theme.Light)
+            themeState = InternalTheme switch
             {
-                themeState = Strings.Resources.Light;
-            }
-            else
-            {
-                themeState = Strings.Resources.Dark;
-            }
+                Theme.Light => Strings.Resources.Light,
+                _ => Strings.Resources.Dark,
+            };
         }
 
         if (builder.Config.AutoThemeSwitchingEnabled)
@@ -228,22 +239,27 @@ public class GlobalState
         else
         {
             NotifyIcon.Icon = Properties.Resources.AutoDarkModeIconDisabledTray;
-            if (themeState.Length > 0) NotifyIcon.Text = $"Auto Dark Mode\n{themeState} - {Strings.Resources.Disabled}";
-            else NotifyIcon.Text = $"Auto Dark Mode\nDisabled";
+            NotifyIcon.Text = !string.IsNullOrEmpty(themeState)
+                ? $"Auto Dark Mode\n{themeState} - {Strings.Resources.Disabled}"
+                : $"Auto Dark Mode\nDisabled";
         }
     }
 }
 
 public class NightLight
 {
+    // ### Properties ###
+
     /// <summary>
-    /// The theme that Windows night light is currently requesting to bet set
+    /// The theme that Windows Night Light is currently requesting to be set
     /// </summary>
     public Theme Requested { get; set; } = Theme.Unknown;
 }
 
 public class AmbientLightState
 {
+    // ### Properties ###
+
     /// <summary>
     /// The theme that the ambient light sensor is currently requesting to be set
     /// </summary>
@@ -300,14 +316,25 @@ public class WeatherState
 
 public class SystemIdleModuleState
 {
-    public bool SystemIsIdle { get; set; } = false;
+    // ### Properties ###
+
+    public bool SystemIsIdle { get; set; }
 }
 
 public class SwitchApproach
 {
+    // ### Fields ###
+
+    private List<IAutoDarkModeModule> Dependencies { get; } = new();
+
+    // ### Properties ###
+
     public bool ThemeSwitchApproaching { get; set; }
-    private List<IAutoDarkModeModule> Dependencies { get; set; } = new();
-    public bool DependenciesPresent { get { return Dependencies.Count > 0; } }
+
+    public bool DependenciesPresent => Dependencies.Count > 0;
+
+    // ### Methods ###
+
     public void AddDependency(IAutoDarkModeModule module)
     {
         if (!Dependencies.Contains(module))
@@ -315,6 +342,7 @@ public class SwitchApproach
             Dependencies.Add(module);
         }
     }
+
     public void RemoveDependency(IAutoDarkModeModule module)
     {
         Dependencies.Remove(module);
@@ -327,5 +355,4 @@ public class SwitchApproach
             await module.Fire();
         }
     }
-
 }
