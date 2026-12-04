@@ -30,8 +30,8 @@ public static class WeatherEstimator
 {
     // Open-Meteo updates its current weather every 15 minutes
     public const int MinimumIntervalMin = 15;
-    // the clear sky light near the horizon is too weak to compare the weather against
-    public const double MinimumSunHeightDeg = 5;
+    // near the horizon the haze is multiplied by the long air path, so an ordinary hazy morning (10 km visibility) reads as gloom
+    public const double MinimumSunHeightDeg = 15;
     // the theme returns to light this many percent above the dark threshold, so a sky hovering around it doesn't flip the theme
     public const int ThresholdHysteresisPercent = 10;
 
