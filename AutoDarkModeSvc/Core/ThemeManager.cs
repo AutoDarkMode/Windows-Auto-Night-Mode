@@ -71,12 +71,14 @@ internal static class ThemeManager
 
 
         // The night light and ambient light governors report a concrete theme instead of Theme.Resolve,
-        // so they would pass the event checks below. While the battery is discharging or energy saver is
-        // enabled, their requests are dropped the same way the time switch module's are.
+        // so they would pass the event checks below. While the battery is discharging, energy saver is
+        // enabled or the weather is gloomy, their requests are dropped the same way the time switch module's are.
         if (((builder.Config.Events.DarkThemeOnBattery
                 && PowerManager.PowerSupplyStatus == PowerSupplyStatus.NotPresent)
             || (builder.Config.Events.DarkThemeOnEnergySaver
-                && RegistryHandler.IsEnergySaverEnabled()))
+                && RegistryHandler.IsEnergySaverEnabled())
+            || (builder.Config.Weather.Enabled
+                && state.Weather.IsGloomy))
             && (e.Source == SwitchSource.NightLightTrackerModule || e.Source == SwitchSource.AmbientLightSensorModule))
         {
             return;
@@ -126,6 +128,24 @@ internal static class ThemeManager
             }
         }
 
+        if (builder.Config.Weather.Enabled)
+        {
+            if (state.Weather.IsGloomy)
+            {
+                if (e.Source == SwitchSource.TimeSwitchModule) return;
+                e.OverrideTheme(Theme.Dark, ThemeOverrideSource.Weather);
+                UpdateTheme(e);
+                return;
+            }
+            // the weather condition only decides during the day, the night keeps the current theme
+            if (!builder.Config.AutoThemeSwitchingEnabled && state.Weather.IsDaytime)
+            {
+                e.OverrideTheme(Theme.Light, ThemeOverrideSource.Weather);
+                UpdateTheme(e);
+                return;
+            }
+        }
+
         // recalculate timed theme state on every call
         if (builder.Config.AutoThemeSwitchingEnabled)
         {
@@ -157,6 +177,23 @@ internal static class ThemeManager
             e.OverrideTheme(state.InternalTheme, ThemeOverrideSource.Default);
             UpdateTheme(e);
         }
+    }
+
+    /// <summary>
+    /// Checks the conditions again once the last pause has ended, and keeps or flips the theme accordingly.
+    /// Does nothing while another postpone is still queued
+    /// </summary>
+    public static void ResumeAfterPause()
+    {
+        if (state.PostponeManager.IsPostponed) return;
+
+        Logger.Info("pause ended, checking the conditions");
+        // has to run before the switch request, which would otherwise act on the light level from before the pause
+        if (builder.Config.AutoThemeSwitchingEnabled && builder.Config.Governor == Governor.AmbientLight)
+        {
+            state.AmbientLight.ResumeCallback();
+        }
+        RequestSwitch(new(SwitchSource.Manual));
     }
 
     /// <summary>

@@ -69,14 +69,13 @@
                                 <StackPanel
                                     Orientation="Horizontal"
                                     Spacing="8"
-                                    ToolTipService.ToolTip="{x:Bind ViewModel.AmbientLightSensorTooltip, Mode=OneWay}">
+                                    ToolTipService.ToolTip="{helpers:ResourceString Name=AmbientLightSensor_ToolTip}">
                                     <RadioButton
                                         Command="{x:Bind ViewModel.SetTriggerModeCommand}"
                                         CommandParameter="AmbientLight"
                                         Content="{helpers:ResourceString Name=AmbientLightSensor}"
                                         GroupName="TriggerMode"
-                                        IsChecked="{x:Bind ViewModel.SelectedTriggerMode, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter=AmbientLight, Mode=OneWay}"
-                                        IsEnabled="{x:Bind ViewModel.AmbientLightSensorAvailable, Mode=OneWay}" />
+                                        IsChecked="{x:Bind ViewModel.SelectedTriggerMode, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter=AmbientLight, Mode=OneWay}" />
                                     <FontIcon
                                         Margin="0,4,0,0"
                                         FontSize="{StaticResource CaptionTextBlockFontSize}"
@@ -174,6 +173,76 @@
                                     Style="{StaticResource BodyTextBlockStyle}"
                                     Text="{helpers:ResourceString Name=AmbientLightThresholds_Description}"
                                     TextWrapping="Wrap" />
+
+                                <!--  Light source  -->
+                                <ComboBox
+                                    MinWidth="{StaticResource ComboBoxThemeMinWidth}"
+                                    Header="{helpers:ResourceString Name=AmbientLightSource}"
+                                    SelectedIndex="{x:Bind ViewModel.SelectedAmbientLightSource, Mode=TwoWay, Converter={StaticResource EnumToIndexConverter}}">
+                                    <ComboBoxItem Content="{helpers:ResourceString Name=AmbientLightSource_Sensor}" IsEnabled="{x:Bind ViewModel.AmbientLightSensorAvailable, Mode=OneWay}" />
+                                    <ComboBoxItem Content="{helpers:ResourceString Name=AmbientLightSource_Webcam}" IsEnabled="{x:Bind ViewModel.WebcamAvailable, Mode=OneWay}" />
+                                </ComboBox>
+
+                                <!--  Webcam  -->
+                                <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.SelectedAmbientLightSource, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter=Webcam, Mode=OneWay}">
+                                    <TextBlock
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="{helpers:ResourceString Name=AmbientLightSource_Webcam_Description}"
+                                        TextWrapping="Wrap" />
+                                    <!--  The open drop down empties the box, so its width comes from the row instead of the selected name  -->
+                                    <Grid ColumnSpacing="24">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox
+                                            HorizontalAlignment="Stretch"
+                                            DisplayMemberPath="DisplayName"
+                                            Header="{helpers:ResourceString Name=AmbientLightWebcam}"
+                                            ItemsSource="{x:Bind ViewModel.WebcamOptions}"
+                                            SelectedValue="{x:Bind ViewModel.SelectedWebcamId, Mode=TwoWay}"
+                                            SelectedValuePath="Id" />
+                                        <NumberBox
+                                            Grid.Column="1"
+                                            MinWidth="120"
+                                            Header="{helpers:ResourceString Name=AmbientLightWebcamInterval}"
+                                            LargeChange="60"
+                                            Maximum="3600"
+                                            Minimum="10"
+                                            SmallChange="10"
+                                            SpinButtonPlacementMode="Inline"
+                                            Value="{x:Bind ViewModel.WebcamInterval, Mode=TwoWay}" />
+                                        <StackPanel
+                                            Grid.Column="2"
+                                            VerticalAlignment="Bottom"
+                                            Orientation="Horizontal"
+                                            Spacing="8">
+                                            <HyperlinkButton
+                                                Command="{x:Bind ViewModel.ToggleNextCheckFormatCommand}"
+                                                Content="{x:Bind ViewModel.NextCheckDescription, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{helpers:ResourceString Name=NextCheck_ToolTip}" />
+                                            <Button
+                                                Command="{x:Bind ViewModel.CheckNowCommand}"
+                                                IsEnabled="{x:Bind ViewModel.CanCheckNow, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{helpers:ResourceString Name=CheckNow_ToolTip}">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <FontIcon
+                                                        FontSize="16"
+                                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                        Glyph="&#xE72C;" />
+                                                    <TextBlock Text="{helpers:ResourceString Name=CheckNow}" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                    <ToggleSwitch
+                                        IsEnabled="{x:Bind ViewModel.WebcamAvailable, Mode=OneWay}"
+                                        IsOn="{x:Bind ViewModel.IsWebcamPreviewEnabled, Mode=TwoWay}"
+                                        OffContent="{helpers:ResourceString Name=AmbientLightWebcamPreview}"
+                                        OnContent="{helpers:ResourceString Name=AmbientLightWebcamPreview}" />
+                                </StackPanel>
 
                                 <!--  Current Lux Reading and Reference Guide  -->
                                 <Grid HorizontalAlignment="Stretch" ColumnSpacing="8">
@@ -411,6 +480,7 @@
                                     SizeChanged="IndicatorCanvas_SizeChanged">
                                     <FontIcon
                                         x:Name="CurrentLuxIndicator"
+                                        Visibility="{x:Bind ViewModel.HasCurrentLuxReading, Mode=OneWay}"
                                         FontSize="{StaticResource CaptionTextBlockFontSize}"
                                         Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                                         Glyph="&#xE96E;" />

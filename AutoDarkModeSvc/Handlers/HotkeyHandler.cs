@@ -83,7 +83,7 @@ internal static class HotkeyHandler
                     {
                         state.PostponeManager.RemoveSkipNextSwitch();
                         ToastHandler.InvokePauseAutoSwitchToast();
-                        Task.Delay(TimeSpan.FromSeconds(2)).ContinueWith(o => ThemeManager.RequestSwitch(new(SwitchSource.Manual)));
+                        Task.Delay(TimeSpan.FromSeconds(2)).ContinueWith(o => ThemeManager.ResumeAfterPause());
                     }
                     else
                     {

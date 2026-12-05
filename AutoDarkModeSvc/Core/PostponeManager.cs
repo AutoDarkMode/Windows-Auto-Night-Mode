@@ -597,6 +597,8 @@ public class PostponeItem
                     PostponeManager pm = GlobalState.Instance().PostponeManager;
                     pm.Remove(Reason);
                     Logger.Info($"{Reason} expired and was removed");
+                    bool isUserPause = Reason == Helper.PostponeItemPauseAutoSwitch || Reason == Helper.PostponeItemDelayAutoSwitch;
+                    if (isUserPause) ThemeManager.ResumeAfterPause();
                 }
             });
         }
