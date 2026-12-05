@@ -166,6 +166,20 @@ public static class Command
     /// </summary>
     public const string AmbientLightReading = "--ambient-light-reading";
 
+    /// <summary>
+    /// Gets when the ambient light governor samples the webcam next <br/>
+    /// Returns an ApiResponse object as string with
+    /// StatusCode.Ok, the UTC time as message and whether switching is paused as details
+    /// StatusCode.No if the webcam is not sampled
+    /// </summary>
+    public const string AmbientLightNextCheck = "--ambient-light-next-check";
+
+    /// <summary>
+    /// Samples the webcam right away and starts its check interval over <br/>
+    /// Returns an ApiResponse object as string with StatusCode.Ok
+    /// </summary>
+    public const string AmbientLightCheckNow = "--ambient-light-check-now";
+
     [Includable]
     public const string AddAutostart = "--add-autostart";
 

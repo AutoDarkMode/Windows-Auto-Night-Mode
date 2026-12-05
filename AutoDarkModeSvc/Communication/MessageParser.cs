@@ -143,6 +143,29 @@ static class MessageParser
                     break;
                 #endregion
 
+                #region AmbientLightNextCheck
+                case Command.AmbientLightNextCheck:
+                    DateTime? nextSampleTime = state.AmbientLight.NextSampleTime;
+                    SendResponse(new ApiResponse()
+                    {
+                        StatusCode = nextSampleTime != null ? StatusCode.Ok : StatusCode.No,
+                        Message = nextSampleTime?.ToString("O", CultureInfo.InvariantCulture),
+                        Details = state.PostponeManager.IsPostponed.ToString()
+                    }.ToString());
+                    break;
+                #endregion
+
+                #region AmbientLightCheckNow
+                case Command.AmbientLightCheckNow:
+                    Logger.Info("signal received: check the ambient light now");
+                    state.AmbientLight.CheckNowCallback();
+                    SendResponse(new ApiResponse()
+                    {
+                        StatusCode = StatusCode.Ok
+                    }.ToString());
+                    break;
+                #endregion
+
                 #region GeoloatorIsUpdating
                 case Command.GeolocatorIsUpdating:
                     Logger.Debug("signal received: check if geolocator is busy");

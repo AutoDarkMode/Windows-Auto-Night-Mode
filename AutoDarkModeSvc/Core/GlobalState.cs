@@ -286,6 +286,16 @@ public class AmbientLightState
     public DateTime LastLuxReadingTime { get; private set; }
 
     /// <summary>
+    /// When the webcam is sampled next, null while it is not sampled
+    /// </summary>
+    public DateTime? NextSampleTime { get; set; }
+
+    /// <summary>
+    /// Callback to sample the webcam without waiting for <see cref="NextSampleTime"/>
+    /// </summary>
+    public Action CheckNowCallback { get; set; } = () => { };
+
+    /// <summary>
     /// Callback to trigger re-evaluation of lux against current thresholds
     /// </summary>
     public Action ReEvaluateCallback { get; set; } = () => { };

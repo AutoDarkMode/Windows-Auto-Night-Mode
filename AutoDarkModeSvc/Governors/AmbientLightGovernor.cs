@@ -85,15 +85,7 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
             EnableHook();
         }
 
-        // Setting the interval restarts the timer, so only set it when it was changed
-        // (local copy, DisableHook may clear the field meanwhile)
-        System.Timers.Timer sampleTimer = _sampleTimer;
-        double sampleInterval = GetSampleInterval();
-        bool sampleIntervalChanged = sampleTimer != null && sampleTimer.Interval != sampleInterval;
-        if (sampleIntervalChanged)
-        {
-            sampleTimer.Interval = sampleInterval;
-        }
+        UpdateSampleInterval();
 
         // Re-evaluate current lux against thresholds (handles config changes)
         EvaluateSensorReading();
@@ -303,6 +295,7 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
     {
         // Force reload config as this is triggered by a config change
         builder.Load();
+        UpdateSampleInterval();
         if (state.AmbientLight.LastLuxReading >= 0)
         {
             Logger.Debug("re-evaluating ambient light with updated config (immediate mode)");
@@ -344,10 +337,45 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
         return Math.Min(interval, int.MaxValue);
     }
 
+    // Setting the interval restarts the timer, so only set it when it was changed
+    private void UpdateSampleInterval()
+    {
+        // local copy, DisableHook may clear the field meanwhile
+        System.Timers.Timer sampleTimer = _sampleTimer;
+        double sampleInterval = GetSampleInterval();
+        bool sampleIntervalChanged = sampleTimer != null && sampleTimer.Interval != sampleInterval;
+        if (sampleIntervalChanged)
+        {
+            sampleTimer.Interval = sampleInterval;
+            SetNextSampleTime(sampleInterval);
+        }
+    }
+
+    private void SetNextSampleTime(double interval)
+    {
+        state.AmbientLight.NextSampleTime = DateTime.UtcNow.AddMilliseconds(interval);
+    }
+
+    // Samples the webcam ahead of time and starts the interval over
+    private void CheckNow()
+    {
+        // local copy, DisableHook may clear the field meanwhile
+        System.Timers.Timer sampleTimer = _sampleTimer;
+        if (sampleTimer == null) return;
+        sampleTimer.Stop();
+        sampleTimer.Start();
+        SetNextSampleTime(sampleTimer.Interval);
+        OnSampleTimer(sampleTimer, null);
+    }
+
     private async void OnSampleTimer(object sender, ElapsedEventArgs e)
     {
         try
         {
+            // Calls without event args are extra samples which leave the timer running as it was
+            bool isTimerTick = e != null && sender == _sampleTimer;
+            if (isTimerTick) SetNextSampleTime(GetSampleInterval());
+
             double? lux = await SampleWebcamAsync();
 
             // The governor may have been disabled while sampling
@@ -418,6 +446,8 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
                 };
                 _sampleTimer.Elapsed += OnSampleTimer;
                 _sampleTimer.Start();
+                SetNextSampleTime(_sampleTimer.Interval);
+                state.AmbientLight.CheckNowCallback = CheckNow;
                 OnSampleTimer(_sampleTimer, null);
             }
             catch (Exception ex)
@@ -507,6 +537,8 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
                 _sampleTimer.Elapsed -= OnSampleTimer;
                 _sampleTimer.Dispose();
                 _sampleTimer = null;
+                state.AmbientLight.NextSampleTime = null;
+                state.AmbientLight.CheckNowCallback = () => { };
             }
 
             if (_sensor != null)
