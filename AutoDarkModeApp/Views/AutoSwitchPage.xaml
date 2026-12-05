@@ -195,6 +195,7 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <ComboBox
                                             HorizontalAlignment="Stretch"
@@ -213,6 +214,28 @@
                                             SmallChange="10"
                                             SpinButtonPlacementMode="Inline"
                                             Value="{x:Bind ViewModel.WebcamInterval, Mode=TwoWay}" />
+                                        <StackPanel
+                                            Grid.Column="2"
+                                            VerticalAlignment="Bottom"
+                                            Orientation="Horizontal"
+                                            Spacing="8">
+                                            <HyperlinkButton
+                                                Command="{x:Bind ViewModel.ToggleNextCheckFormatCommand}"
+                                                Content="{x:Bind ViewModel.NextCheckDescription, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{helpers:ResourceString Name=NextCheck_ToolTip}" />
+                                            <Button
+                                                Command="{x:Bind ViewModel.CheckNowCommand}"
+                                                IsEnabled="{x:Bind ViewModel.CanCheckNow, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{helpers:ResourceString Name=CheckNow_ToolTip}">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <FontIcon
+                                                        FontSize="16"
+                                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                        Glyph="&#xE72C;" />
+                                                    <TextBlock Text="{helpers:ResourceString Name=CheckNow}" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
                                     </Grid>
                                     <ToggleSwitch
                                         IsEnabled="{x:Bind ViewModel.WebcamAvailable, Mode=OneWay}"

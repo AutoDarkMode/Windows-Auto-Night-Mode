@@ -71,6 +71,78 @@ public partial class AutoSwitchViewModel : ObservableRecipient
         if (!_isInitializing) RestartAmbientLightDebounce();
     }
 
+    private bool _isNextCheckCountdown;
+    private DateTime? _nextCheckTime;
+    private bool _isNextCheckPaused;
+
+    [ObservableProperty]
+    public partial bool CanCheckNow { get; set; }
+
+    [ObservableProperty]
+    public partial string? NextCheckDescription { get; set; }
+
+    [RelayCommand]
+    private void ToggleNextCheckFormat()
+    {
+        _isNextCheckCountdown = !_isNextCheckCountdown;
+        SetNextCheckDescription();
+    }
+
+    [RelayCommand]
+    private async Task CheckNowAsync()
+    {
+        try
+        {
+            await MessageHandler.Client.SendMessageAndGetReplyAsync(Command.AmbientLightCheckNow);
+            await ShowNextCheckAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorService.ShowErrorMessage(ex, App.MainWindow.Content.XamlRoot, "AutoSwitchViewModel");
+        }
+    }
+
+    private async Task ShowNextCheckAsync()
+    {
+        bool isWebcamSourceShown = SelectedTriggerMode == SwitchTriggerMode.AmbientLight && SelectedAmbientLightSource == AmbientLightSource.Webcam;
+        if (!isWebcamSourceShown) return;
+        try
+        {
+            var reply = ApiResponse.FromString(await MessageHandler.Client.SendMessageAndGetReplyAsync(Command.AmbientLightNextCheck));
+            _nextCheckTime = reply.StatusCode == StatusCode.Ok
+                ? DateTime.Parse(reply.Message, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
+                : null;
+            _isNextCheckPaused = reply.Details == bool.TrueString;
+            CanCheckNow = _nextCheckTime != null && !_isNextCheckPaused;
+            SetNextCheckDescription();
+        }
+        catch (Exception)
+        {
+            // the service is not reachable, keep showing the last value
+        }
+    }
+
+    private void SetNextCheckDescription()
+    {
+        if (_isNextCheckPaused)
+        {
+            NextCheckDescription = "ChecksPaused".GetLocalized();
+            return;
+        }
+        if (_nextCheckTime is not DateTime nextCheck)
+        {
+            NextCheckDescription = null;
+            return;
+        }
+        if (!_isNextCheckCountdown)
+        {
+            NextCheckDescription = "NextCheckAt".GetLocalized() + ": " + nextCheck.ToLocalTime().ToString("T", CultureInfo.CurrentCulture);
+            return;
+        }
+        TimeSpan remaining = TimeSpan.FromSeconds(Math.Max(0, Math.Ceiling((nextCheck - DateTime.UtcNow).TotalSeconds)));
+        NextCheckDescription = "NextCheckIn".GetLocalized() + ": " + remaining.ToString(@"mm\:ss", CultureInfo.CurrentCulture);
+    }
+
     private WebcamSession? _webcamPreview;
 
     // Not persisted, the webcam is only kept on while the user watches the preview
@@ -125,6 +197,8 @@ public partial class AutoSwitchViewModel : ObservableRecipient
 
     public void StartWebcamMonitoring()
     {
+        _nextCheckTimer.Start();
+        _ = ShowNextCheckAsync();
         try
         {
             _webcamWatcher = DeviceInformation.CreateWatcher(DeviceClass.VideoCapture);
@@ -153,6 +227,7 @@ public partial class AutoSwitchViewModel : ObservableRecipient
         }
         _webcamWatcher = null;
         _serviceLuxTimer.Stop();
+        _nextCheckTimer.Stop();
     }
 
     private void WebcamWatcher_Added(DeviceWatcher sender, DeviceInformation args)

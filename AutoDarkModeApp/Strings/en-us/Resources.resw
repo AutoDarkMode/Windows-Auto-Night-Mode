@@ -1159,6 +1159,24 @@ Do you really want to continue?</value>
   <data name="AmbientLightWebcamInterval" xml:space="preserve">
     <value>Check every (seconds)</value>
   </data>
+  <data name="ChecksPaused" xml:space="preserve">
+    <value>Checks paused</value>
+  </data>
+  <data name="CheckNow" xml:space="preserve">
+    <value>Check now</value>
+  </data>
+  <data name="CheckNow_ToolTip" xml:space="preserve">
+    <value>Measure the light level now and restart the interval</value>
+  </data>
+  <data name="NextCheck_ToolTip" xml:space="preserve">
+    <value>Switch between the time of the next check and a countdown</value>
+  </data>
+  <data name="NextCheckAt" xml:space="preserve">
+    <value>Next check at</value>
+  </data>
+  <data name="NextCheckIn" xml:space="preserve">
+    <value>Next check in</value>
+  </data>
   <data name="AmbientLightWebcamPreview" xml:space="preserve">
     <value>Live preview</value>
   </data>

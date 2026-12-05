@@ -13,6 +13,7 @@ public partial class AutoSwitchViewModel : ObservableRecipient
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _ambientLightDebounceTimer;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _webcamPreviewTimer;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _serviceLuxTimer;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _nextCheckTimer;
     private bool _isInitializing;
     private bool _isUpdating;
     private bool _locationDataInitialized;
@@ -29,6 +30,11 @@ public partial class AutoSwitchViewModel : ObservableRecipient
         _serviceLuxTimer = _dispatcherQueue.CreateTimer();
         _serviceLuxTimer.Interval = TimeSpan.FromSeconds(5);
         _serviceLuxTimer.Tick += async (s, e) => await ShowServiceLuxAsync();
+
+        // Keeps the next check and its countdown up to date
+        _nextCheckTimer = _dispatcherQueue.CreateTimer();
+        _nextCheckTimer.Interval = TimeSpan.FromSeconds(1);
+        _nextCheckTimer.Tick += async (s, e) => await ShowNextCheckAsync();
 
         try
         {
