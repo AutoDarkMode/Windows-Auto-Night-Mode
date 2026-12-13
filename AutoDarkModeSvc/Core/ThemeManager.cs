@@ -319,6 +319,15 @@ internal static class ThemeManager
         #endregion
 
         bool themeSwitched = false;
+        // Applying a .theme file can reapply the Spotlight wallpaper on Windows.
+        // The two color-mode components can use the personalization settings directly.
+        bool preserveSpotlight = Environment.OSVersion.Version.Build >= (int)WindowsBuilds.Win11_22H2
+            && !builder.Config.WindowsThemeMode.Enabled
+            && !builder.Config.WallpaperSwitch.Enabled
+            && !builder.Config.ColorizationSwitch.Enabled
+            && componentsToUpdate.Count > 0
+            && componentsToUpdate.All(component => component is AppsSwitch or SystemSwitch)
+            && RegistryHandler.IsDesktopSpotlightActive();
 
         #region apply themes and run components
         if (refreshDwmViaColorizationRequested || componentsToUpdate.Count > 0 || themeModeNeedsUpdate)
@@ -370,7 +379,24 @@ internal static class ThemeManager
             // regular modules that do not need to modify the active theme
             cm.RunPostSync(componentsToUpdate, e);
             // Logic for managed mode
-            if (!builder.Config.WindowsThemeMode.Enabled)
+            if (preserveSpotlight)
+            {
+                try
+                {
+                    var styles = state.ManagedThemeFile.VisualStyles;
+                    if (componentsToUpdate.Any(component => component is AppsSwitch))
+                        RegistryHandler.SetAppsTheme(styles.AppMode.Item1 == nameof(Theme.Light) ? 1 : 0);
+                    if (componentsToUpdate.Any(component => component is SystemSwitch))
+                        RegistryHandler.SetSystemTheme(styles.SystemMode.Item1 == nameof(Theme.Light) ? 1 : 0);
+                    Logger.Info("applied light/dark settings without reapplying the Spotlight wallpaper");
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error(ex, "couldn't apply light/dark settings while preserving Spotlight");
+                    return;
+                }
+            }
+            else if (!builder.Config.WindowsThemeMode.Enabled)
             {
                 try
                 {
@@ -422,7 +448,7 @@ internal static class ThemeManager
             cm.RunCallbacks(componentsToUpdate, newTheme, e);
 
             bool shuffleCondition = false;
-            if (!builder.Config.WindowsThemeMode.Enabled)
+            if (!builder.Config.WindowsThemeMode.Enabled && !preserveSpotlight)
             {
                 shuffleCondition = state.ManagedThemeFile.Slideshow.Enabled && (state.ManagedThemeFile.Slideshow.Shuffle == 1);
             }
@@ -447,7 +473,12 @@ internal static class ThemeManager
             #region DWM refresh
 
             // enforce DWM refresh via colorization if user has that configured
-            if ((builder.Config.Tunable.DwmRefreshViaColorization && neededDwmRefresh != DwmRefreshType.None) || refreshDwmViaColorizationRequested)
+            if (preserveSpotlight)
+            {
+                // Standard refresh broadcasts the mode change without applying a theme.
+                neededDwmRefresh = DwmRefreshType.Standard;
+            }
+            else if ((builder.Config.Tunable.DwmRefreshViaColorization && neededDwmRefresh != DwmRefreshType.None) || refreshDwmViaColorizationRequested)
             {
                 if (builder.Config.Tunable.DwmRefreshViaColorization && builder.Config.Tunable.DwmRefreshViaColorizationDelay > dwmRefreshDelay)
                 {
