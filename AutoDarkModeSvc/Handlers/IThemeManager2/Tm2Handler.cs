@@ -49,7 +49,7 @@ namespace AutoDarkModeSvc.Handlers.IThemeManager2;
 public static class Tm2Handler
 {
     private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
-    private static GlobalState state = GlobalState.Instance();
+    private static readonly GlobalState state = GlobalState.Instance();
 
     [DllImport("ole32.dll", CallingConvention = CallingConvention.StdCall)]
     internal static extern int CoCreateInstance(
@@ -204,10 +204,10 @@ public static class Tm2Handler
             {
                 manager = InitManager();
 
-                if (state.LearnedThemeNames.ContainsKey(displayName))
+                if (state.LearnedThemeNames.TryGetValue(displayName, out var value))
                 {
-                    Logger.Debug($"using learned theme name: {displayName}={state.LearnedThemeNames[displayName]}");
-                    displayName = state.LearnedThemeNames[displayName];
+                    Logger.Debug($"using learned theme name: {displayName}={value}");
+                    displayName = value;
                 }
 
                 List<Theme2Wrapper> themes = GetThemeList(manager);
