@@ -1,12 +1,7 @@
 ﻿namespace AutoDarkModeApp.Models;
 
-public partial class BreadcrumbItem : ObservableObject
+public class BreadcrumbItem
 {
-    public BreadcrumbItem() { }
-
     public object? Content { get; set; }
     public object? Tag { get; set; }
-
-    [ObservableProperty]
-    public partial Thickness BreadcrumbBarTextBlockPadding { get; set; }
 }

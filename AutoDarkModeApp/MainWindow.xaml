@@ -38,6 +38,11 @@
             IsSettingsVisible="True"
             OpenPaneLength="240"
             PaneDisplayMode="Auto">
+            <NavigationView.Resources>
+                <!--  Revisit when the WinUI Minimal header clipping fix ships in Windows App SDK.  -->
+                <!--  PR: https://github.com/microsoft/microsoft-ui-xaml/pull/12316  -->
+                <Thickness x:Key="NavigationViewMinimalHeaderMargin">24,44,0,0</Thickness>
+            </NavigationView.Resources>
             <NavigationView.Header>
                 <BreadcrumbBar x:Name="BreadcrumBarControl" MaxWidth="{StaticResource PageContentMaxWidth}">
                     <BreadcrumbBar.ItemTemplate>
@@ -45,10 +50,7 @@
                             <BreadcrumbBarItem AutomationProperties.Name="{Binding Content}" Content="{Binding}">
                                 <BreadcrumbBarItem.ContentTemplate>
                                     <DataTemplate>
-                                        <TextBlock
-                                            Padding="{Binding BreadcrumbBarTextBlockPadding}"
-                                            Style="{StaticResource TitleTextBlockStyle}"
-                                            Text="{Binding Content}" />
+                                        <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{Binding Content}" />
                                     </DataTemplate>
                                 </BreadcrumbBarItem.ContentTemplate>
                             </BreadcrumbBarItem>
