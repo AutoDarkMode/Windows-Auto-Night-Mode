@@ -340,6 +340,15 @@ namespace AutoDarkModeSvc.Strings {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to &amp;Open Auto Dark Mode.
+        /// </summary>
+        public static string TrayMenuItem_OpenApp {
+            get {
+                return ResourceManager.GetString("TrayMenuItem_OpenApp", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to &amp;Open Config Directory.
         /// </summary>
         public static string TrayMenuItem_OpenConfigDir {

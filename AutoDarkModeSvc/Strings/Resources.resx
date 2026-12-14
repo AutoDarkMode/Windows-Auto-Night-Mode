@@ -210,6 +210,9 @@
   <data name="TrayMenuItem_ForceLightTheme" xml:space="preserve">
     <value>Force &amp;Light Theme</value>
   </data>
+  <data name="TrayMenuItem_OpenApp" xml:space="preserve">
+    <value>&amp;Open Auto Dark Mode</value>
+  </data>
   <data name="TrayMenuItem_OpenConfigDir" xml:space="preserve">
     <value>&amp;Open Config Directory</value>
   </data>

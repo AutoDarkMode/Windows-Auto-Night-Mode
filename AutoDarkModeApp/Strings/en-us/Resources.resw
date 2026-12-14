@@ -796,6 +796,15 @@ Currently installed version: {0}, new version: {1}</value>
   <data name="Translator" xml:space="preserve">
     <value>Translator: Armin Osaj &amp; Samuel Schiegg</value>
   </data>
+  <data name="TrayIconLeftClickAction" xml:space="preserve">
+    <value>Tray icon left-click action</value>
+  </data>
+  <data name="TrayIconLeftClickAction_OpenSettings" xml:space="preserve">
+    <value>Open settings</value>
+  </data>
+  <data name="TrayIconLeftClickAction_ToggleTheme" xml:space="preserve">
+    <value>Toggle theme</value>
+  </data>
   <data name="Type" xml:space="preserve">
     <value>Type</value>
   </data>
