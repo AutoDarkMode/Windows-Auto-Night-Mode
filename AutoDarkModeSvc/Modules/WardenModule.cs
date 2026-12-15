@@ -39,7 +39,7 @@ public class WardenModule : AutoDarkModeModule
     /// This module registers and deregisters modules automatically based on the AutoDarkModeConfiguration
     /// </summary>
     /// <param name="name">unique name of the module</param>
-    public WardenModule(string name, List<ModuleTimer> timers, bool fireOnRegistration) : base(name, fireOnRegistration)
+    internal WardenModule(string name, List<ModuleTimer> timers, bool fireOnRegistration) : base(name, fireOnRegistration)
     {
         ConfigBuilder = AdmConfigBuilder.Instance();
         State = GlobalState.Instance();
@@ -56,7 +56,8 @@ public class WardenModule : AutoDarkModeModule
     {
         AdmConfig config = ConfigBuilder.Config;
         AutoManageModule(typeof(SystemIdleCheckModule), true, config.IdleChecker.Enabled);
-        AutoManageModule(typeof(GeopositionUpdateModule), true, config.Location.Enabled);
+        AutoManageModule(typeof(GeopositionUpdateModule), true, config.Location.Enabled || config.Weather.Enabled);
+        AutoManageModule(typeof(WeatherModule), true, config.Weather.Enabled);
         //AutoManageModule(typeof(ThemeUpdateModule), true, config.WindowsThemeMode.Enabled && config.WindowsThemeMode.MonitorActiveTheme);
         AutoManageModule(typeof(GPUMonitorModule), true, config.GPUMonitoring.Enabled);
         AutoManageModule(typeof(ProcessBlockListModule), true, config.ProcessBlockList.Enabled);

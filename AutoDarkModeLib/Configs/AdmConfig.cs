@@ -39,6 +39,7 @@ public class AdmConfig
         Notifications = new();
         AutoSwitchNotify = new();
         AmbientLight = new();
+        Weather = new();
 
         // New Component Settings;
         AppsSwitch = new();
@@ -73,6 +74,7 @@ public class AdmConfig
     public BaseSettings<WallpaperSwitchSettings> WallpaperSwitch { get; set; }
     public Updater Updater { get; set; }
     public AmbientLight AmbientLight { get; set; }
+    public Weather Weather { get; set; }
 }
 
 public class AutoSwitchNotify
@@ -108,6 +110,38 @@ public class AmbientLight
     /// This prevents accidental switching when briefly covering the sensor.
     /// </summary>
     public int DebounceDelayMs { get; set; } = 10_000;
+    /// <summary>
+    /// Where the lux reading comes from, the webcam stands in for devices without a light sensor
+    /// </summary>
+    public AmbientLightSource Source { get; set; } = AmbientLightSource.Sensor;
+    /// <summary>
+    /// Webcam to measure with, the first webcam is used if it is not set or not connected
+    /// </summary>
+    public string WebcamId { get; set; }
+    /// <summary>
+    /// Seconds between two webcam samples (default: 60 seconds, minimum: 10 seconds)
+    /// </summary>
+    public int WebcamIntervalSec { get; set; } = 60;
+}
+
+public class Weather
+{
+    /// <summary>
+    /// Switches to dark theme during the day while the weather is gloomy
+    /// </summary>
+    public bool Enabled { get; set; }
+    /// <summary>
+    /// Where the weather comes from (default: Open-Meteo)
+    /// </summary>
+    public WeatherProvider Provider { get; set; } = WeatherProvider.OpenMeteo;
+    /// <summary>
+    /// Minutes between two weather requests (default and minimum: 15 minutes)
+    /// </summary>
+    public int IntervalMin { get; set; } = 15;
+    /// <summary>
+    /// Percent of the clear sky daylight below which the weather counts as gloomy (default: 30 percent)
+    /// </summary>
+    public int DarkThreshold { get; set; } = 30;
 }
 
 public class Hotkeys

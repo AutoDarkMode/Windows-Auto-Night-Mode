@@ -1,6 +1,6 @@
 # Service backend flow
 
-This doc describes how AutoDarkModeSvc decides on a theme and applies it. It starts with one overview diagram and then goes one level deeper per topic: modules and timers, governors, the time switch, the `RequestSwitch` decision chain, switch components, postpones, and the battery and energy saver overrides. The last two sections list the files that branch on the governor type and sketch a way to move those branches into the governor classes.
+This doc describes how AutoDarkModeSvc decides on a theme and applies it. It starts with one overview diagram and then goes one level deeper per topic: modules and timers, governors, the time switch, the `RequestSwitch` decision chain, switch components, postpones, and the battery, energy saver and weather overrides. The last two sections list the files that branch on the governor type and sketch a way to move those branches into the governor classes.
 
 Everything here comes from reading the code on master at commit 031cc479. Line numbers drift, so the doc names classes and methods and leaves out line references.
 
@@ -21,12 +21,15 @@ flowchart LR
     MT --> WARDEN["WardenModule"]
     MT --> GM["GovernorModule"]
     MT --> PMOD["Postpone modules<br/>ProcessBlockList, GPUMonitor,<br/>SystemIdleCheck"]
+    MT --> WMOD["WeatherModule<br/>gloomy weather"]
     WARDEN -. registers .-> GM
     WARDEN -. registers .-> PMOD
+    WARDEN -. registers .-> WMOD
     GM --> GOV["Active governor<br/>TimeSwitch, NightLight<br/>or AmbientLight"]
 
     GOV -->|SwitchEventArgs| RS["ThemeManager.RequestSwitch<br/>decides the theme"]
     SYS --> RS
+    WMOD --> RS
     USR --> RS
     WTM --> RS
     CFG -->|warden.Fire| WARDEN
@@ -46,7 +49,7 @@ flowchart LR
 
 The dotted lines into `UpdateTheme` are the bypass paths. The battery and energy saver handlers are two of them, and the battery section below shows what that changes.
 
-`RequestSwitch` reads three GlobalState fields to decide. GlobalState.InternalTheme is the theme the service last applied (or is applying). "Force light" and "force dark" set GlobalState.ForcedTheme. The NightLight and AmbientLight governors write the theme they last computed to GlobalState.NightLight.Requested and GlobalState.AmbientLight.Requested.
+`RequestSwitch` reads four GlobalState fields to decide. GlobalState.InternalTheme is the theme the service last applied (or is applying). "Force light" and "force dark" set GlobalState.ForcedTheme. The NightLight and AmbientLight governors write the theme they last computed to GlobalState.NightLight.Requested and GlobalState.AmbientLight.Requested. WeatherModule writes GlobalState.Weather (IsGloomy, IsDaytime and the last Daylight reading).
 
 ## Level 1: modules and timers
 
@@ -63,7 +66,8 @@ flowchart TD
     W -->|"IdleChecker.Enabled"| M1["SystemIdleCheckModule<br/>Main, priority 0"]
     W -->|"GPUMonitoring.Enabled"| M2["GPUMonitorModule<br/>Main, priority 0"]
     W -->|"ProcessBlockList.Enabled"| M3["ProcessBlockListModule<br/>Main, priority 0"]
-    W -->|"Location.Enabled"| M4["GeopositionUpdateModule<br/>Geopos"]
+    W -->|"Location.Enabled<br/>or Weather.Enabled"| M4["GeopositionUpdateModule<br/>Geopos"]
+    W -->|"Weather.Enabled"| M7["WeatherModule<br/>Main, priority 0"]
     W -->|"Updater.Enabled"| M5["UpdaterModule<br/>IO"]
     W -->|"AutoThemeSwitchingEnabled"| M6["GovernorModule<br/>Main, priority 1"]
     W -->|"config.Governor"| AMG["GovernorModule.AutoManageGovernors"]
@@ -79,6 +83,7 @@ On every tick, ModuleTimer copies its module list and calls `Fire` on each modul
 | ProcessBlockListModule | Main | Looks for a running process with a main window from ProcessBlockList.ProcessNames | Adds ProcessBlockListModule while one runs |
 | GPUMonitorModule | Main | Samples the "GPU Engine" performance counters | Adds GPUMonitorModule when a switch approaches, removes it after GPUMonitoring.Samples samples under the threshold |
 | GeopositionUpdateModule | Geopos | Calls `LocationHandler.UpdateGeoposition` after the polling cooldown | No |
+| WeatherModule | Main | While the sun is up, gets the part of the clear sky daylight the weather lets through from `WeatherEstimator.FetchDaylightAsync` (Open-Meteo or Bing Weather, at most every Weather.IntervalMin minutes and only while the sun is 15 degrees or more above the horizon), compares it to Weather.DarkThreshold with a 10 point hysteresis, and sends a Resolve request with SwitchSource.WeatherModule when GlobalState.Weather.IsGloomy changes. After sunset IsGloomy is cleared | No |
 | UpdaterModule | IO | Checks for updates | No |
 
 The three postpone modules differ in when they act. ProcessBlockListModule and GPUMonitorModule are dependency modules: their `EnableHook` calls `GlobalState.SwitchApproach.AddDependency`, and they only act around a switch. GPUMonitorModule starts sampling when GovernorModule sets ThemeSwitchApproaching. ProcessBlockListModule checks processes during that window, and keeps checking while its own postpone is still in the queue. Governors report a switch window only when SwitchApproach.DependenciesPresent is true, so without a dependency module registered there is no window at all. The governor section below shows the window sequence.
@@ -101,7 +106,7 @@ A governor answers "which theme should be active now". `GovernorModule.AutoManag
 | --- | --- | --- | --- |
 | TimeSwitchGovernor | config Sunrise and Sunset, or `LocationHandler.GetSunTimes` when Location.Enabled, plus offsets | Theme.Resolve, always | The tick that lands in the 60 s before the switch time |
 | NightLightGovernor | WMI watcher on the bluelightreductionstate registry value | state.NightLight.Requested (Light or Dark), with the offset-adjusted switch time | After the night light change: the tick that lands in the 60 s before change time + offset; instant when the offset is 0 |
-| AmbientLightGovernor | Windows.Devices.Sensors.LightSensor readings, DarkThreshold and LightThreshold with hysteresis, debounce of at least 1000 ms | state.AmbientLight.Requested (Light or Dark) | Always instant, on the fire the governor caused itself |
+| AmbientLightGovernor | Windows.Devices.Sensors.LightSensor readings, or webcam samples on a timer, DarkThreshold and LightThreshold with hysteresis, debounce of at least 1000 ms | state.AmbientLight.Requested (Light or Dark) | Always instant, on the fire the governor caused itself |
 
 TimeSwitchGovernor is stateless and sends Theme.Resolve, so ThemeManager computes the theme. The other two compute the theme themselves, store it in GlobalState, and call `GovernorModule.Fire` from their own event handlers when it changes. Whether a request carries Theme.Resolve or a concrete theme decides which checks in `RequestSwitch` run on it (see the `RequestSwitch` section).
 
@@ -276,7 +281,7 @@ flowchart TD
     F -- yes --> F1["ForcedTheme<br/>ForceFlag"]
     F -- no --> P{"postponed?<br/>SystemResume and SystemUnlock<br/>ignore SystemIdleCheckModule"}
     P -- yes --> P1["InternalTheme<br/>PostponeManager"]
-    P -- no --> B0{"discharging with DarkThemeOnBattery,<br/>or energy saver with DarkThemeOnEnergySaver,<br/>and source is NightLight or AmbientLight?"}
+    P -- no --> B0{"discharging with DarkThemeOnBattery,<br/>energy saver with DarkThemeOnEnergySaver,<br/>or Weather.IsGloomy with Weather.Enabled,<br/>and source is NightLight or AmbientLight?"}
     B0 -- yes --> X1["drop, no UpdateTheme"]
     B0 -- no --> C{"e.Theme is concrete?"}
     C -- yes --> C1["e.Theme as requested"]
@@ -297,8 +302,17 @@ flowchart TD
     ES2 -- no --> ESD["Dark<br/>EnerySaverStatus"]
     ES1 -- no --> ES3{"AutoThemeSwitchingEnabled?"}
     ES3 -- no --> ESL["Light<br/>EnerySaverStatus"]
-    ES3 -- yes --> AUTO
-    ES -- no --> AUTO{"AutoThemeSwitchingEnabled?"}
+    ES3 -- yes --> WE
+    ES -- no --> WE{"Weather.Enabled?"}
+
+    WE -- yes --> WE1{"Weather.IsGloomy?"}
+    WE1 -- yes --> WE2{"source is<br/>TimeSwitchModule?"}
+    WE2 -- yes --> X4["drop, no UpdateTheme"]
+    WE2 -- no --> WED["Dark<br/>Weather"]
+    WE1 -- no --> WE3{"AutoThemeSwitchingEnabled<br/>off and Weather.IsDaytime?"}
+    WE3 -- yes --> WEL["Light<br/>Weather"]
+    WE3 -- no --> AUTO
+    WE -- no --> AUTO{"AutoThemeSwitchingEnabled?"}
 
     AUTO -- no --> DEF["InternalTheme<br/>Default"]
     AUTO -- yes --> GOV{"config.Governor"}
@@ -306,12 +320,12 @@ flowchart TD
     GOV -- NightLight --> GN["NightLight.Requested<br/>NightLight"]
     GOV -- AmbientLight --> GA["AmbientLight.ReEvaluateCallback()<br/>then AmbientLight.Requested<br/>AmbientLight"]
 
-    F1 & P1 & C1 & BATD & BATL & ESD & ESL & DEF & GT & GN & GA --> U["UpdateTheme(e)"]
+    F1 & P1 & C1 & BATD & BATL & ESD & ESL & WED & WEL & DEF & GT & GN & GA --> U["UpdateTheme(e)"]
 ```
 
-Requests with a concrete theme come from the NightLight and AmbientLight governors, manual toggles (`SwitchThemeAutoPause` and `SwitchThemeAutoPauseAndNotify`), and WindowsThemeMonitor (which sends InternalTheme). Everything else sends Resolve: the TimeSwitch governor, "request switch" from the app and toasts, resume and unlock, startup, time zone changes, and battery or energy saver turning off.
+Requests with a concrete theme come from the NightLight and AmbientLight governors, manual toggles (`SwitchThemeAutoPause` and `SwitchThemeAutoPauseAndNotify`), and WindowsThemeMonitor (which sends InternalTheme). Everything else sends Resolve: the TimeSwitch governor, "request switch" from the app and toasts, resume and unlock, startup, time zone changes, battery or energy saver turning off, and WeatherModule in both directions.
 
-A concrete request skips the battery, energy saver and governor checks. The B0 check exists to stop the NightLight and AmbientLight governors from overriding the battery rule. It checks only those two sources.
+A concrete request skips the battery, energy saver, weather and governor checks. The B0 check exists to stop the NightLight and AmbientLight governors from overriding the battery, energy saver and weather rules. It checks only those two sources.
 
 ### Manual toggle and the postpone it creates
 
@@ -461,7 +475,7 @@ Each item with an expiry time starts a `Task.Delay` and removes itself from the 
 
 Nothing calls `PostponeManager.RegisterCallbackModule`, so the "queue cleared" callback in `Remove` fires on an empty list. After the queue empties, the next main tick requests the switch the postpone held back. Three user paths call `RequestSwitch` themselves right after clearing: the tray "pause" toggle, the toast "switch now" button, and the TogglePostpone hotkey (after 2 s).
 
-## Level 2: battery and energy saver overrides
+## Level 2: battery, energy saver and weather overrides
 
 The battery and energy saver options act in two places. SystemEventHandler subscribes to the Windows power events and requests a switch when the power state changes. `RequestSwitch` checks the same options again on every Resolve request that arrives while the battery discharges or energy saver is on.
 
@@ -502,6 +516,32 @@ While discharging with DarkThemeOnBattery on, each source ends up like this:
 | Manual toggle, pipe API swap | concrete, plus a PauseAutoSwitch postpone | Toggled theme wins |
 | App "request switch", toast "switch now", unlock, resume, startup | Resolve | Dark |
 | Any request while the postpone queue is not empty | either | InternalTheme |
+
+The weather condition works like the battery rule, with two differences. WeatherModule sends Resolve requests in both directions instead of calling `UpdateTheme(Dark)` directly, so a forced theme and the postpone queue keep precedence when the weather turns gloomy (wonky behavior 1 below does not apply to it). And it only decides during the day: after sunset IsGloomy is cleared, and with auto switching off the Light exit (WEL) only runs while IsDaytime is true, so the night keeps the current theme.
+
+```mermaid
+sequenceDiagram
+    participant W as WardenModule
+    participant WM as WeatherModule
+    participant WS as Open-Meteo / Bing Weather
+    participant TM as ThemeManager
+
+    W->>WM: register on Main (Weather.Enabled)
+    loop every main tick
+        alt sun below the horizon
+            WM->>WM: IsDaytime = false, IsGloomy = false
+        else sample due and sun 15 degrees or higher
+            WM->>WS: FetchDaylightAsync(lat, lon)
+            WS-->>WM: part of the clear sky daylight
+        end
+        WM->>WM: compare to DarkThreshold (+10 while gloomy)
+        opt IsGloomy changed
+            WM->>TM: RequestSwitch(WeatherModule, Resolve)
+        end
+    end
+    W->>WM: deregister (option turned off)
+    WM->>TM: RequestSwitch(WeatherModule, Resolve) if it was gloomy
+```
 
 ### Stuff that's a bit wonky and we need to work out by properly modularizing all of the event overrides
 

@@ -403,6 +403,7 @@ public static class ToastHandler
                 else if (argument[0] == "action" && argument[1] == "remove-skip-next")
                 {
                     state.PostponeManager.RemoveSkipNextSwitch();
+                    ThemeManager.ResumeAfterPause();
                 }
                 else if (argument[0] == "action-toggle-auto-theme-switch")
                 {
@@ -439,6 +440,7 @@ public static class ToastHandler
                     {
                         Logger.Info("clear postpone queue via toast");
                         state.PostponeManager.RemoveUserClearablePostpones();
+                        ThemeManager.ResumeAfterPause();
                     }
                 }
                 else if (arguments[0] == "delay")

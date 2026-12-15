@@ -354,7 +354,7 @@ class Service : Form
         if (state.PostponeManager.IsSkipNextSwitch || state.PostponeManager.Get(Helper.PostponeItemDelayAutoSwitch) != null)
         {
             state.PostponeManager.RemoveUserClearablePostpones();
-            ThemeManager.RequestSwitch(new(SwitchSource.Manual));
+            ThemeManager.ResumeAfterPause();
         }
         else
         {

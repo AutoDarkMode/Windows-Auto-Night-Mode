@@ -18,6 +18,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Timers;
 using AutoDarkModeLib;
 using AutoDarkModeSvc.Core;
 using AutoDarkModeSvc.Events;
@@ -41,6 +42,11 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
     /// </summary>
     private const int DebounceToleranceMs = 1000;
 
+    /// <summary>
+    /// Each webcam sample turns the camera on for a few seconds, so it is not sampled more often.
+    /// </summary>
+    private const int MinimumWebcamIntervalSec = 10;
+
     public Governor Type => Governor.AmbientLight;
     private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
     private LightSensor _sensor;
@@ -52,6 +58,8 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
     private Theme _pendingTheme = Theme.Unknown;
     private int _debounceDelayMs;
     private readonly object _debounceLock = new();
+    private AmbientLightSource _source;
+    private System.Timers.Timer _sampleTimer;
 
     /// <summary>
     /// Set when the governor itself triggers a switch, consumed by the next <see cref="Run"/>.
@@ -70,22 +78,17 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
         // Reload config to pick up any changes made directly to the config file
         builder.Load();
 
-        // Re-evaluate current lux against thresholds (handles config changes)
-        if (_sensor != null)
+        // Re-hook if the user switched to another light source
+        if (builder.Config.AmbientLight.Source != _source)
         {
-            try
-            {
-                var reading = _sensor.GetCurrentReading();
-                if (reading != null)
-                {
-                    EvaluateLuxReading(reading.IlluminanceInLux);
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Debug(ex, "could not get current light sensor reading:");
-            }
+            DisableHook();
+            EnableHook();
         }
+
+        UpdateSampleInterval();
+
+        // Re-evaluate current lux against thresholds (handles config changes)
+        EvaluateSensorReading();
 
         if (init)
         {
@@ -112,6 +115,43 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
         }
 
         return new(false, new(SwitchSource.AmbientLightSensorModule, state.AmbientLight.Requested));
+    }
+
+    private void EvaluateSensorReading()
+    {
+        if (_sensor == null) return;
+        try
+        {
+            var reading = _sensor.GetCurrentReading();
+            if (reading != null)
+            {
+                EvaluateLuxReading(reading.IlluminanceInLux);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Debug(ex, "could not get current light sensor reading:");
+        }
+    }
+
+    /// <summary>
+    /// Starts over from the active theme, which may have been toggled during the pause,
+    /// so it only flips if a new light level crosses a threshold
+    /// </summary>
+    private void ResumeFromPause()
+    {
+        CancelPendingThemeChange();
+        _instantSwitchWindowPending = false;
+        currentTheme = state.InternalTheme;
+        state.AmbientLight.Requested = currentTheme;
+        state.AmbientLight.LastLuxReading = -1;
+
+        if (_source == AmbientLightSource.Webcam)
+        {
+            OnSampleTimer(_sampleTimer, null);
+            return;
+        }
+        EvaluateSensorReading();
     }
 
     private void EvaluateLuxReading(double lux)
@@ -255,6 +295,7 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
     {
         // Force reload config as this is triggered by a config change
         builder.Load();
+        UpdateSampleInterval();
         if (state.AmbientLight.LastLuxReading >= 0)
         {
             Logger.Debug("re-evaluating ambient light with updated config (immediate mode)");
@@ -288,6 +329,88 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
         }
     }
 
+    // The webcam has no change events, so it is sampled in the configured interval instead
+    private double GetSampleInterval()
+    {
+        double interval = TimeSpan.FromSeconds(Math.Max(MinimumWebcamIntervalSec, builder.Config.AmbientLight.WebcamIntervalSec)).TotalMilliseconds;
+        // the timer rejects intervals above int.MaxValue milliseconds, e.g. from a hand edited config
+        return Math.Min(interval, int.MaxValue);
+    }
+
+    // Setting the interval restarts the timer, so only set it when it was changed
+    private void UpdateSampleInterval()
+    {
+        // local copy, DisableHook may clear the field meanwhile
+        System.Timers.Timer sampleTimer = _sampleTimer;
+        double sampleInterval = GetSampleInterval();
+        bool sampleIntervalChanged = sampleTimer != null && sampleTimer.Interval != sampleInterval;
+        if (sampleIntervalChanged)
+        {
+            sampleTimer.Interval = sampleInterval;
+            SetNextSampleTime(sampleInterval);
+        }
+    }
+
+    private void SetNextSampleTime(double interval)
+    {
+        state.AmbientLight.NextSampleTime = DateTime.UtcNow.AddMilliseconds(interval);
+    }
+
+    // Samples the webcam ahead of time and starts the interval over
+    private void CheckNow()
+    {
+        // local copy, DisableHook may clear the field meanwhile
+        System.Timers.Timer sampleTimer = _sampleTimer;
+        if (sampleTimer == null) return;
+        sampleTimer.Stop();
+        sampleTimer.Start();
+        SetNextSampleTime(sampleTimer.Interval);
+        OnSampleTimer(sampleTimer, null);
+    }
+
+    private async void OnSampleTimer(object sender, ElapsedEventArgs e)
+    {
+        try
+        {
+            // Calls without event args are extra samples which leave the timer running as it was
+            bool isTimerTick = e != null && sender == _sampleTimer;
+            if (isTimerTick) SetNextSampleTime(GetSampleInterval());
+
+            double? lux = await SampleWebcamAsync();
+
+            // The governor may have been disabled while sampling
+            bool isCurrentSample = lux != null && sender == _sampleTimer;
+            if (!isCurrentSample) return;
+            if (!AmbientLightEstimator.IsValidLux(lux.Value))
+            {
+                Logger.Warn($"ignoring invalid webcam light level: {lux}");
+                return;
+            }
+            Logger.Debug($"webcam light level: {lux:F1} lux");
+            EvaluateLuxReading(lux.Value);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "could not evaluate ambient light sample:");
+        }
+    }
+
+    private async Task<double?> SampleWebcamAsync()
+    {
+        try
+        {
+            // The camera is only turned on for this one photo
+            double? lux = await AmbientLightEstimator.SampleWebcamLuxAsync(builder.Config.AmbientLight.WebcamId);
+            if (lux == null) Logger.Warn("no webcam available on this device, or its photo holds no image");
+            return lux;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("could not sample light level from webcam: {0}", ex.Message);
+            return null;
+        }
+    }
+
     [MethodImpl(MethodImplOptions.Synchronized)]
     private void OnReadingChanged(LightSensor sender, LightSensorReadingChangedEventArgs args)
     {
@@ -300,6 +423,39 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
 
         // Register callback for config change re-evaluation
         state.AmbientLight.ReEvaluateCallback = ReEvaluateWithCurrentConfig;
+        state.AmbientLight.ResumeCallback = ResumeFromPause;
+
+        _source = builder.Config.AmbientLight.Source;
+        if (_source == AmbientLightSource.Webcam)
+        {
+            try
+            {
+                // There is no reading until the first sample, so start from the current system theme
+                currentTheme = state.InternalTheme;
+                if (currentTheme == Theme.Unknown)
+                {
+                    currentTheme = RegistryHandler.AppsUseLightTheme() ? Theme.Light : Theme.Dark;
+                }
+                state.AmbientLight.Requested = currentTheme;
+                Logger.Info($"ambient light webcam sampling started, system theme: {currentTheme}");
+
+                _sampleTimer = new System.Timers.Timer
+                {
+                    Interval = GetSampleInterval(),
+                    AutoReset = true
+                };
+                _sampleTimer.Elapsed += OnSampleTimer;
+                _sampleTimer.Start();
+                SetNextSampleTime(_sampleTimer.Interval);
+                state.AmbientLight.CheckNowCallback = CheckNow;
+                OnSampleTimer(_sampleTimer, null);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "could not start ambient light webcam sampling:");
+            }
+            return;
+        }
 
         try
         {
@@ -375,6 +531,15 @@ public class AmbientLightGovernor : IAutoDarkModeGovernor
             _debounceCts?.Cancel();
             _debounceCts = null;
             _pendingTheme = Theme.Unknown;
+
+            if (_sampleTimer != null)
+            {
+                _sampleTimer.Elapsed -= OnSampleTimer;
+                _sampleTimer.Dispose();
+                _sampleTimer = null;
+                state.AmbientLight.NextSampleTime = null;
+                state.AmbientLight.CheckNowCallback = () => { };
+            }
 
             if (_sensor != null)
             {

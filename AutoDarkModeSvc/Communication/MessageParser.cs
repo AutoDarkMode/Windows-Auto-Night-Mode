@@ -16,6 +16,7 @@
 #endregion
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using AutoDarkModeLib;
@@ -127,6 +128,41 @@ static class MessageParser
                             Message = "location service needs to be enabled"
                         }.ToString());
                     }
+                    break;
+                #endregion
+
+                #region AmbientLightReading
+                case Command.AmbientLightReading:
+                    double lastLux = state.AmbientLight.LastLuxReading;
+                    SendResponse(new ApiResponse()
+                    {
+                        StatusCode = lastLux >= 0 ? StatusCode.Ok : StatusCode.No,
+                        Message = lastLux >= 0 ? lastLux.ToString("R", CultureInfo.InvariantCulture) : null,
+                        Details = state.AmbientLight.LastLuxReadingTime.ToString("O", CultureInfo.InvariantCulture)
+                    }.ToString());
+                    break;
+                #endregion
+
+                #region AmbientLightNextCheck
+                case Command.AmbientLightNextCheck:
+                    DateTime? nextSampleTime = state.AmbientLight.NextSampleTime;
+                    SendResponse(new ApiResponse()
+                    {
+                        StatusCode = nextSampleTime != null ? StatusCode.Ok : StatusCode.No,
+                        Message = nextSampleTime?.ToString("O", CultureInfo.InvariantCulture),
+                        Details = state.PostponeManager.IsPostponed.ToString()
+                    }.ToString());
+                    break;
+                #endregion
+
+                #region AmbientLightCheckNow
+                case Command.AmbientLightCheckNow:
+                    Logger.Info("signal received: check the ambient light now");
+                    state.AmbientLight.CheckNowCallback();
+                    SendResponse(new ApiResponse()
+                    {
+                        StatusCode = StatusCode.Ok
+                    }.ToString());
                     break;
                 #endregion
 
@@ -325,6 +361,7 @@ static class MessageParser
                 case Command.ToggleSkipNext:
                     Logger.Info("signal received: toggle skip next switch");
                     bool enabled = state.PostponeManager.ToggleSkipNextSwitch();
+                    if (!enabled) ThemeManager.ResumeAfterPause();
                     SendResponse(new ApiResponse()
                     {
                         StatusCode = StatusCode.Ok,
@@ -347,6 +384,7 @@ static class MessageParser
                 #region ClearPostponeQueue
                 case Command.ClearPostponeQueue:
                     state.PostponeManager.RemoveUserClearablePostpones();
+                    ThemeManager.ResumeAfterPause();
                     SendResponse(new ApiResponse()
                     {
                         StatusCode = StatusCode.Ok

@@ -84,7 +84,8 @@ public partial class AutoSwitchViewModel : ObservableRecipient
         // Base: reset all to default state
         // UI will not flicker
         _builder.Config.Location.Enabled = false;
-        _builder.Config.Location.UseGeolocatorService = false;
+        // The weather condition keeps using the location setting outside the location based modes
+        if (!_builder.Config.Weather.Enabled) _builder.Config.Location.UseGeolocatorService = false;
 
         LocationSettingsCardVisibility = Visibility.Collapsed;
         CustomTimeSettingsCardVisibility = Visibility.Collapsed;
@@ -103,7 +104,7 @@ public partial class AutoSwitchViewModel : ObservableRecipient
             case SwitchTriggerMode.CoordinateTimes:
                 _builder.Config.Governor = Governor.Default;
                 _builder.Config.Location.Enabled = true;
-                if (mode == SwitchTriggerMode.LocationTimes) _builder.Config.Location.UseGeolocatorService = true;
+                _builder.Config.Location.UseGeolocatorService = mode == SwitchTriggerMode.LocationTimes;
 
                 LocationSettingsCardVisibility = Visibility.Visible;
                 CustomTimeSettingsCardVisibility = Visibility.Visible;
@@ -135,6 +136,7 @@ public partial class AutoSwitchViewModel : ObservableRecipient
     partial void OnSelectedTriggerModeChanged(SwitchTriggerMode value)
     {
         if (value != SwitchTriggerMode.LocationTimes) IsNoLocationAccessInfoBarOpen = false;
+        ShowCurrentLux();
 
         if (_isInitializing) return;
 

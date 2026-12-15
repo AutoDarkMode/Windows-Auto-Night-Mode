@@ -82,6 +82,7 @@ public class GlobalState
     public PostponeManager PostponeManager { get; }
     public NightLight NightLight { get; } = new();
     public AmbientLightState AmbientLight { get; } = new();
+    public WeatherState Weather { get; } = new();
     public SystemIdleModuleState SystemIdleModuleState { get; } = new();
     public bool InitSyncSwitchPerformed { get; set; }
     public Dictionary<string, string> LearnedThemeNames { get; } = new();
@@ -264,15 +265,63 @@ public class AmbientLightState
     /// </summary>
     public Theme Requested { get; set; } = Theme.Unknown;
 
+    private double _lastLuxReading = -1;
+
     /// <summary>
     /// The last lux reading from the ambient light sensor (for re-evaluation on config change)
     /// </summary>
-    public double LastLuxReading { get; set; } = -1;
+    public double LastLuxReading
+    {
+        get => _lastLuxReading;
+        set
+        {
+            _lastLuxReading = value;
+            LastLuxReadingTime = DateTime.UtcNow;
+        }
+    }
+
+    /// <summary>
+    /// When <see cref="LastLuxReading"/> was taken
+    /// </summary>
+    public DateTime LastLuxReadingTime { get; private set; }
+
+    /// <summary>
+    /// When the webcam is sampled next, null while it is not sampled
+    /// </summary>
+    public DateTime? NextSampleTime { get; set; }
+
+    /// <summary>
+    /// Callback to sample the webcam without waiting for <see cref="NextSampleTime"/>
+    /// </summary>
+    public Action CheckNowCallback { get; set; } = () => { };
 
     /// <summary>
     /// Callback to trigger re-evaluation of lux against current thresholds
     /// </summary>
     public Action ReEvaluateCallback { get; set; } = () => { };
+
+    /// <summary>
+    /// Callback to measure the light level anew after a pause
+    /// </summary>
+    public Action ResumeCallback { get; set; } = () => { };
+}
+
+public class WeatherState
+{
+    /// <summary>
+    /// Whether the weather currently blocks so much daylight that the dark theme is requested
+    /// </summary>
+    public bool IsGloomy { get; set; }
+
+    /// <summary>
+    /// Whether the sun is above the horizon at the location, the weather condition only applies during the day
+    /// </summary>
+    public bool IsDaytime { get; set; }
+
+    /// <summary>
+    /// The last part of the clear sky daylight (0 to 1) the weather let through, null if there is no reading for today
+    /// </summary>
+    public double? Daylight { get; set; }
 }
 
 public class SystemIdleModuleState
