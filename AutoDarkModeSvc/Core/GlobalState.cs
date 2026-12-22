@@ -198,7 +198,7 @@ public class GlobalState
         }
     }
 
-    public void SetWarden(WardenModule warden)
+    internal void SetWarden(WardenModule warden)
     {
         Warden = warden;
     }
