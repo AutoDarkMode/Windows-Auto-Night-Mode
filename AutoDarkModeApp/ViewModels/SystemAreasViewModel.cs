@@ -65,6 +65,23 @@ public partial class SystemAreasViewModel : ObservableRecipient
     [ObservableProperty]
     public partial bool IsColorFilterSwitch { get; set; }
 
+    [ObservableProperty]
+    public partial bool IsHighContrastSwitch { get; set; }
+
+    [ObservableProperty]
+    public partial int HighContrastLightSchemeIndex { get; set; }
+
+    [ObservableProperty]
+    public partial int HighContrastDarkSchemeIndex { get; set; }
+
+    /// <summary>
+    /// The display names of the High Contrast themes available on this machine, in the order of
+    /// <see cref="_highContrastSchemes"/>. Used as the items of the scheme combo boxes.
+    /// </summary>
+    public List<string> HighContrastSchemeNames { get; private set; } = new();
+
+    private List<HcScheme> _highContrastSchemes = new();
+
     public SystemAreasViewModel(IErrorService errorService, IThemeSwitchService themeSwitchService)
     {
         _errorService = errorService;
@@ -138,6 +155,11 @@ public partial class SystemAreasViewModel : ObservableRecipient
         IsTouchKeyboardSwitch = _builder.Config.TouchKeyboardSwitch.Enabled;
 
         IsColorFilterSwitch = _builder.Config.ColorFilterSwitch.Enabled;
+
+        LoadHighContrastSchemes();
+        IsHighContrastSwitch = _builder.Config.HighContrastSwitch.Enabled;
+        HighContrastLightSchemeIndex = SchemeIndex(_builder.Config.HighContrastSwitch.Component.LightScheme);
+        HighContrastDarkSchemeIndex = SchemeIndex(_builder.Config.HighContrastSwitch.Component.DarkScheme);
 
         _isInitializing = false;
     }
@@ -362,6 +384,70 @@ public partial class SystemAreasViewModel : ObservableRecipient
         {
             _errorService.ShowErrorMessage(ex, App.MainWindow.Content.XamlRoot, "SystemAreasViewModel");
         }
+        _ = _themeSwitchService.RequestThemeSwitchAsync(GetType().Name, App.MainWindow.Content.XamlRoot);
+    }
+
+    partial void OnIsHighContrastSwitchChanged(bool value)
+    {
+        if (_isInitializing)
+            return;
+
+        _builder.Config.HighContrastSwitch.Enabled = value;
+        SaveAndRequestSwitch();
+    }
+
+    partial void OnHighContrastLightSchemeIndexChanged(int value)
+    {
+        if (_isInitializing)
+            return;
+
+        if (value < 0 || value >= _highContrastSchemes.Count)
+            return;
+
+        _builder.Config.HighContrastSwitch.Component.LightScheme = _highContrastSchemes[value];
+        SaveAndRequestSwitch();
+    }
+
+    partial void OnHighContrastDarkSchemeIndexChanged(int value)
+    {
+        if (_isInitializing)
+            return;
+
+        if (value < 0 || value >= _highContrastSchemes.Count)
+            return;
+
+        _builder.Config.HighContrastSwitch.Component.DarkScheme = _highContrastSchemes[value];
+        SaveAndRequestSwitch();
+    }
+
+    /// <summary>
+    /// Reads the High Contrast themes available in the IThemeManager2 theme list. Their display names follow the
+    /// current UI language, so the list is built at runtime instead of using fixed strings.
+    /// </summary>
+    private void LoadHighContrastSchemes()
+    {
+        _highContrastSchemes = new();
+        HighContrastSchemeNames = new();
+        foreach ((HcScheme scheme, string displayName) in HighContrastHandler.GetHighContrastSchemes())
+        {
+            _highContrastSchemes.Add(scheme);
+            HighContrastSchemeNames.Add(displayName);
+        }
+    }
+
+    private int SchemeIndex(HcScheme scheme) => _highContrastSchemes.IndexOf(scheme);
+
+    private void SaveAndRequestSwitch()
+    {
+        try
+        {
+            _builder.Save();
+        }
+        catch (Exception ex)
+        {
+            _errorService.ShowErrorMessage(ex, App.MainWindow.Content.XamlRoot, "SystemAreasViewModel");
+        }
+
         _ = _themeSwitchService.RequestThemeSwitchAsync(GetType().Name, App.MainWindow.Content.XamlRoot);
     }
 }

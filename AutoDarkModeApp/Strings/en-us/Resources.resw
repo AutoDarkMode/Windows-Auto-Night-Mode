@@ -367,6 +367,18 @@ Would you like to create an issue on the Auto Dark Mode repository?</value>
   <data name="Hex code" xml:space="preserve">
     <value>Hex code</value>
   </data>
+  <data name="HighContrastDarkScheme" xml:space="preserve">
+    <value>Dark mode scheme</value>
+  </data>
+  <data name="HighContrastLightScheme" xml:space="preserve">
+    <value>Light mode scheme</value>
+  </data>
+  <data name="HighContrastSwitch" xml:space="preserve">
+    <value>Switch High Contrast scheme</value>
+  </data>
+  <data name="HighContrastSwitch_Description" xml:space="preserve">
+    <value>The High Contrast scheme is only switched while High Contrast is enabled by you. Auto Dark Mode never enables or disables High Contrast itself.</value>
+  </data>
   <data name="Hotkeys" xml:space="preserve">
     <value>Hotkeys</value>
   </data>

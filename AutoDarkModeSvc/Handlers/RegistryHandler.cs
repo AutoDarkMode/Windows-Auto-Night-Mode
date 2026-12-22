@@ -256,6 +256,38 @@ static class RegistryHandler
     }
 
     /// <summary>
+    /// Checks if the user has currently enabled High Contrast.
+    /// The Flags value is stored as a REG_SZ string (e.g. "37"), bit0 marks High Contrast as enabled.
+    /// The registry is the only reliable source: SPI_GETHIGHCONTRAST reports High Contrast as off even when it is on.
+    /// </summary>
+    /// <returns>true if High Contrast is enabled; false otherwise</returns>
+    public static bool IsHighContrastEnabled()
+    {
+        using RegistryKey key = GetHighContrastKey();
+        if (key is null)
+            return false;
+        string flags = key.GetValue("Flags")?.ToString();
+        return int.TryParse(flags, out int value) && (value & 1) == 1;
+    }
+
+    /// <summary>
+    /// Determines the canonical High Contrast scheme that is currently in use.
+    /// LastHighContrastTheme stores the path of the last applied High Contrast theme and is kept after
+    /// High Contrast is turned off. It is language-independent, unlike the localized "High Contrast Scheme"
+    /// display name, which is used as a fallback.
+    /// </summary>
+    /// <returns>the canonical scheme, or null if the scheme cannot be determined</returns>
+    public static HcScheme? GetCurrentHighContrastScheme()
+    {
+        using RegistryKey themesKey = GetThemesKey();
+        HcScheme? scheme = HighContrastHelper.FromThemeFilePath(themesKey?.GetValue("LastHighContrastTheme")?.ToString());
+        if (scheme is not null)
+            return scheme;
+        using RegistryKey key = GetHighContrastKey();
+        return HighContrastHelper.FromSchemeName(key?.GetValue("High Contrast Scheme")?.ToString());
+    }
+
+    /// <summary>
     /// Checks if the bluelight is enabled
     /// </summary>
     /// <returns>true if enabled; false otherwise</returns>
@@ -407,6 +439,12 @@ static class RegistryHandler
     private static RegistryKey GetThemesKey()
     {
         RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes");
+        return key;
+    }
+
+    private static RegistryKey GetHighContrastKey()
+    {
+        RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Accessibility\HighContrast");
         return key;
     }
 

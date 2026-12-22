@@ -94,6 +94,32 @@
                     <ToggleSwitch IsOn="{x:Bind ViewModel.IsColorFilterSwitch, Mode=TwoWay}" />
                 </controls:SettingsCard>
 
+                <!--  High Contrast scheme  -->
+                <controls:SettingsExpander
+                    Description="{helpers:ResourceString Name=HighContrastSwitch_Description}"
+                    Header="{helpers:ResourceString Name=HighContrastSwitch}"
+                    HeaderIcon="{ui:FontIcon Glyph=&#xE770;}"
+                    IsExpanded="True">
+                    <ToggleSwitch IsOn="{x:Bind ViewModel.IsHighContrastSwitch, Mode=TwoWay}" />
+
+                    <controls:SettingsExpander.Items>
+                        <controls:SettingsCard
+                            Header="{helpers:ResourceString Name=HighContrastLightScheme}"
+                            IsEnabled="{x:Bind ViewModel.IsHighContrastSwitch, Mode=OneWay}">
+                            <ComboBox
+                                ItemsSource="{x:Bind ViewModel.HighContrastSchemeNames, Mode=OneWay}"
+                                SelectedIndex="{x:Bind ViewModel.HighContrastLightSchemeIndex, Mode=TwoWay}" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard
+                            Header="{helpers:ResourceString Name=HighContrastDarkScheme}"
+                            IsEnabled="{x:Bind ViewModel.IsHighContrastSwitch, Mode=OneWay}">
+                            <ComboBox
+                                ItemsSource="{x:Bind ViewModel.HighContrastSchemeNames, Mode=OneWay}"
+                                SelectedIndex="{x:Bind ViewModel.HighContrastDarkSchemeIndex, Mode=TwoWay}" />
+                        </controls:SettingsCard>
+                    </controls:SettingsExpander.Items>
+                </controls:SettingsExpander>
+
                 <!--  More info  -->
                 <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="{helpers:ResourceString Name=Links}" />
 
