@@ -492,6 +492,8 @@ class Service : Form
             uint modifiers = (uint)((int)m.LParam & 0xFFFF);
             uint keyCode = (uint)(((int)m.LParam >> 16) & 0xFFFF);
 
+            Logger.Debug($"WM_HOTKEY received: modifiers={modifiers} keycode={keyCode}");
+
             var match = HotkeyHandler.GetRegistered(modifiers, keyCode);
 
             if (match != null)
@@ -504,6 +506,10 @@ class Service : Form
                 {
                     Logger.Error(ex, "error in hwnd proc while processing hotkey:");
                 }
+            }
+            else
+            {
+                Logger.Debug("no registered hotkey matches the received WM_HOTKEY");
             }
         }
         base.WndProc(ref m);

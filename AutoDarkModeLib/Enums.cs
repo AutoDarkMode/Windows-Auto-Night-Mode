@@ -137,3 +137,22 @@ public enum WindowsBuildsUbr : int
     Win10_22H2_Spotlight = 4239,
     Win11_22H2_Spotlight = 1105
 }
+
+/// <summary>
+/// Canonical identifiers of the built-in High Contrast schemes. They correspond to the theme files
+/// in %SystemRoot%\resources\Ease of Access Themes (hc1/hc2/hcblack/hcwhite.theme) and are
+/// language-independent, unlike the display name that IThemeManager2 reports (which follows the
+/// current UI language). The marketing names of newer Windows releases are aliases of these four:
+/// Aquatic=HcBlack, Desert=HcWhite, Dusk=Hc1, Night sky=Hc2.
+/// </summary>
+public enum HcScheme
+{
+    /// <summary>High Contrast #1 (alias Dusk) - dark</summary>
+    Hc1,
+    /// <summary>High Contrast #2 (alias Night sky) - dark</summary>
+    Hc2,
+    /// <summary>High Contrast Black (alias Aquatic) - dark</summary>
+    HcBlack,
+    /// <summary>High Contrast White (alias Desert) - light</summary>
+    HcWhite,
+}

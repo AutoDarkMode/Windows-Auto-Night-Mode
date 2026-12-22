@@ -171,6 +171,15 @@ public static class ThemeHandler
 
     public static bool ThemeModeNeedsUpdate(Theme newTheme, bool skipCheck = false)
     {
+        // High Contrast is enabled: no theme file can be applied (Applying a theme without a HighContrast
+        // entry turns High Contrast off), so the windows theme mode has nothing to update. Without this
+        // check the main timer would re-request the switch every tick because UnmanagedActiveThemePath
+        // never points to an ADM unmanaged theme, which spams DWM refreshes and the log.
+        if (RegistryHandler.IsHighContrastEnabled())
+        {
+            Logger.Debug("high contrast is enabled, the windows theme mode cannot apply its theme files, no update required");
+            return false;
+        }
         if (builder.Config.WindowsThemeMode.DarkThemePath == null || builder.Config.WindowsThemeMode.LightThemePath == null)
         {
             Logger.Error("dark or light theme path empty");
@@ -267,6 +276,15 @@ public static class ThemeHandler
     /// <param name="flagList"></param>
     private static void ApplyIThemeManager2(string originalPath, bool suppressLogging = false, ThemeFile unmanagedPatched = null, List<ThemeApplyFlags> flagList = null)
     {
+        // Every theme file Auto Dark Mode writes (the managed theme, the unmanaged light/dark themes, the DWM
+        // refresh theme) carries no HighContrast entry, so applying it turns High Contrast off. Enabling and
+        // disabling High Contrast is the user's decision, so no theme file is applied while High Contrast is on.
+        if (RegistryHandler.IsHighContrastEnabled())
+        {
+            if (!suppressLogging) Logger.Info($"High Contrast is enabled, applying the theme \"{originalPath}\" was skipped");
+            return;
+        }
+
         DateTime start = DateTime.Now;
 
         string themeFilePath = unmanagedPatched != null ? unmanagedPatched.ThemeFilePath : originalPath;

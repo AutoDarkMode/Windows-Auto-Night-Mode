@@ -24,7 +24,7 @@ using AutoDarkModeSvc.Timers;
 
 namespace AutoDarkModeSvc.Modules;
 
-public class WardenModule : AutoDarkModeModule
+internal class WardenModule : AutoDarkModeModule
 {
     private AdmConfigBuilder ConfigBuilder { get; }
     private GlobalState State { get; }

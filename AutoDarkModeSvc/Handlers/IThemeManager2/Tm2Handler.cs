@@ -40,6 +40,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using AutoDarkModeLib;
 using AutoDarkModeSvc.Core;
 using static AutoDarkModeLib.IThemeManager2.Flags;
 
@@ -266,6 +267,73 @@ public static class Tm2Handler
 
         return result;
 
+    }
+
+    /// <summary>
+    /// Applies the first theme in the IThemeManager2 theme list that carries one of the given display names.
+    /// Used for High Contrast schemes: their display name is localized, and IThemeManager2 does not expose
+    /// theme file paths, so a canonical scheme can only be located by matching candidate display names.
+    /// </summary>
+    /// <param name="displayNames">the candidate display names, in order of preference</param>
+    /// <param name="originalPath">the path of the theme file, only used for logging</param>
+    /// <param name="suppressLogging"></param>
+    /// <returns><see cref="Tm2ApplyResult.NotFound"/> if no theme in the list carries any of the display names</returns>
+    public static Tm2ApplyResult SetThemeByNames(List<string> displayNames, string originalPath, bool suppressLogging = false)
+    {
+        Tm2ApplyResult result = Tm2ApplyResult.Failed;
+
+        if (displayNames == null || displayNames.Count == 0)
+        {
+            return result;
+        }
+
+        Thread thread = new(() =>
+        {
+            Interfaces.IThemeManager2 manager = null;
+            try
+            {
+                manager = InitManager();
+                List<Theme2Wrapper> themes = GetThemeList(manager);
+                foreach (string displayName in displayNames)
+                {
+                    Theme2Wrapper targetTheme = themes.FirstOrDefault(t => t.ThemeName == displayName);
+                    if (targetTheme == null)
+                    {
+                        continue;
+                    }
+                    if (SetThemeViaIdx(targetTheme, manager, 0))
+                    {
+                        result = Tm2ApplyResult.Applied;
+                        if (!suppressLogging) Logger.Info($"applied theme {targetTheme.ThemeName}, from origin: {originalPath} directly via IThemeManager2");
+                    }
+                    return;
+                }
+                result = Tm2ApplyResult.NotFound;
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, $"could not apply theme via IThemeManager2");
+            }
+            finally
+            {
+                if (manager != null) Marshal.ReleaseComObject(manager);
+            }
+        })
+        {
+            Name = "COMThemeManagerThread"
+        };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        try
+        {
+            thread.Join();
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "theme handler thread was interrupted");
+        }
+
+        return result;
     }
 
     private static List<Theme2Wrapper> GetThemeList(Interfaces.IThemeManager2 manager)
