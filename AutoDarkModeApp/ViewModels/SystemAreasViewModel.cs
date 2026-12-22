@@ -75,6 +75,25 @@ public partial class SystemAreasViewModel : ObservableRecipient
     public partial int HighContrastDarkSchemeIndex { get; set; }
 
     /// <summary>
+    /// Live state of High Contrast on this machine ("on + scheme" or "off"), read from the registry.
+    /// High Contrast is a Windows setting that the user controls; Auto Dark Mode only reads it and switches
+    /// schemes while it is on, so the state is displayed here for reference. The page refreshes it periodically.
+    /// </summary>
+    [ObservableProperty]
+    public partial string HighContrastStateText { get; set; } = "";
+
+    /// <summary>
+    /// Reads the High Contrast state from the registry and updates <see cref="HighContrastStateText"/>.
+    /// </summary>
+    public void RefreshHighContrastState()
+    {
+        var (enabled, scheme, _, _) = RegistryHandler.GetHighContrastState();
+        HighContrastStateText = enabled
+            ? string.Format("HighContrastStateOn".GetLocalized(), scheme)
+            : "HighContrastStateOff".GetLocalized();
+    }
+
+    /// <summary>
     /// The display names of the High Contrast themes available on this machine, in the order of
     /// <see cref="_highContrastSchemes"/>. Used as the items of the scheme combo boxes.
     /// </summary>
@@ -99,6 +118,7 @@ public partial class SystemAreasViewModel : ObservableRecipient
         }
 
         LoadSettings();
+        RefreshHighContrastState();
 
         StateUpdateHandler.OnConfigUpdate += HandleConfigUpdate;
         StateUpdateHandler.StartConfigWatcher();

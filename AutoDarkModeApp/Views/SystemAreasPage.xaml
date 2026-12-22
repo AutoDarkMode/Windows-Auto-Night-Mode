@@ -117,6 +117,9 @@
                                 ItemsSource="{x:Bind ViewModel.HighContrastSchemeNames, Mode=OneWay}"
                                 SelectedIndex="{x:Bind ViewModel.HighContrastDarkSchemeIndex, Mode=TwoWay}" />
                         </controls:SettingsCard>
+                        <controls:SettingsCard Header="{helpers:ResourceString Name=HighContrastCurrentState}">
+                            <TextBlock Text="{x:Bind ViewModel.HighContrastStateText, Mode=OneWay}" />
+                        </controls:SettingsCard>
                     </controls:SettingsExpander.Items>
                 </controls:SettingsExpander>
 

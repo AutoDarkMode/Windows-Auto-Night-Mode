@@ -367,11 +367,21 @@ Would you like to create an issue on the Auto Dark Mode repository?</value>
   <data name="Hex code" xml:space="preserve">
     <value>Hex code</value>
   </data>
+  <data name="HighContrastCurrentState" xml:space="preserve">
+    <value>Current High Contrast state</value>
+  </data>
   <data name="HighContrastDarkScheme" xml:space="preserve">
     <value>Dark mode scheme</value>
   </data>
   <data name="HighContrastLightScheme" xml:space="preserve">
     <value>Light mode scheme</value>
+  </data>
+  <data name="HighContrastStateOff" xml:space="preserve">
+    <value>High Contrast is off</value>
+  </data>
+  <data name="HighContrastStateOn" xml:space="preserve">
+    <value>High Contrast is on, current scheme: {0}</value>
+    <comment>{0} is the name of the active High Contrast scheme, as reported by Windows</comment>
   </data>
   <data name="HighContrastSwitch" xml:space="preserve">
     <value>Switch High Contrast scheme</value>
