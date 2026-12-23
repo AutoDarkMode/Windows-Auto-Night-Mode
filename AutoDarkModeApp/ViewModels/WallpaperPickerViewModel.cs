@@ -111,12 +111,17 @@ public partial class WallpaperPickerViewModel : ObservableRecipient
         var file = await openPicker.PickSingleFileAsync();
         if (file != null)
         {
-            SetWallpaperFromFileDialog(file.Path);
-            SafeSaveBuilder();
-            LoadSettings();
-            DisplayWallpaperPath = file.Path;
-            _dispatcherQueue.TryEnqueue(() => _ = _themeSwitchService.RequestThemeSwitchAsync(GetType().Name, App.MainWindow.Content.XamlRoot));
+            SetWallpaper(file.Path);
         }
+    }
+
+    public void SetWallpaper(string filePath)
+    {
+        SetWallpaperFromFileDialog(filePath);
+        SafeSaveBuilder();
+        LoadSettings();
+        DisplayWallpaperPath = filePath;
+        _dispatcherQueue.TryEnqueue(() => _ = _themeSwitchService.RequestThemeSwitchAsync(GetType().Name, App.MainWindow.Content.XamlRoot));
     }
 
     public WallpaperPickerViewModel(IErrorService errorService, IThemeSwitchService themeSwitchService)

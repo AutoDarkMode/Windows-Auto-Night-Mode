@@ -113,6 +113,36 @@ public sealed partial class WallpaperPickerPage : Page
         }
     }
 
+    private async void StoreThemeButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dialogContent = new StoreThemeDialogContentControl();
+            var storeThemeDialog = new ContentDialog()
+            {
+                XamlRoot = this.XamlRoot,
+                Style = Application.Current.Resources["DefaultContentDialogStyle"] as Style,
+                Title = "StoreTheme".GetLocalized(),
+                CloseButtonText = "Cancel".GetLocalized(),
+                PrimaryButtonText = "Set".GetLocalized(),
+                DefaultButton = ContentDialogButton.Primary,
+                IsPrimaryButtonEnabled = false,
+                Content = dialogContent,
+            };
+            dialogContent.InternalGridView.SelectionChanged += (_, _) => storeThemeDialog.IsPrimaryButtonEnabled = dialogContent.InternalGridView.SelectedItem != null;
+
+            var result = await storeThemeDialog.ShowAsync();
+            if (result == ContentDialogResult.Primary)
+            {
+                ViewModel.SetWallpaper(StoreThemeHandler.SaveWallpaper((string)dialogContent.InternalGridView.SelectedItem));
+            }
+        }
+        catch (Exception ex)
+        {
+            await _errorService.ShowErrorMessage(ex, App.MainWindow.Content.XamlRoot, "WallpaperPickerPage");
+        }
+    }
+
     private async void CheckColorButton_Click(object sender, RoutedEventArgs e)
     {
         var dialogContent = new ColorPickerDialogContentControl();
