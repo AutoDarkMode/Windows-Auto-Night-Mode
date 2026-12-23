@@ -74,10 +74,10 @@
 
                         <!--  Picture  -->
                         <controls:SettingsCard Header="{helpers:ResourceString Name=ChooseWallpaper}" Visibility="{x:Bind ViewModel.CurrentDisplayFlags, Converter={StaticResource FlagsToVisibilityConverter}, ConverterParameter=ShowImageSettings, Mode=OneWay}">
-                            <Button
-                                HorizontalAlignment="Right"
-                                Command="{x:Bind ViewModel.PickFileCommand}"
-                                Content="{helpers:ResourceString Name=BrowsePhotos}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Command="{x:Bind ViewModel.PickFileCommand}" Content="{helpers:ResourceString Name=BrowsePhotos}" />
+                                <Button Click="StoreThemeButton_Click" Content="{helpers:ResourceString Name=StoreTheme}" />
+                            </StackPanel>
                         </controls:SettingsCard>
 
                         <!--  Picture path  -->
