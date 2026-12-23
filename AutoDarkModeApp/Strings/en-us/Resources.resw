@@ -728,6 +728,15 @@ Currently installed version: {0}, new version: {1}</value>
   <data name="StopForcing" xml:space="preserve">
     <value>Stop forcing theme</value>
   </data>
+  <data name="StoreTheme" xml:space="preserve">
+    <value>Microsoft Store theme</value>
+  </data>
+  <data name="StoreThemeLink" xml:space="preserve">
+    <value>Paste the link of a Microsoft Store theme</value>
+  </data>
+  <data name="StoreThemeNotFound" xml:space="preserve">
+    <value>No theme photos were found for this link</value>
+  </data>
   <data name="SwitchWindowsTheme" xml:space="preserve">
     <value>Switch Windows theme</value>
   </data>
