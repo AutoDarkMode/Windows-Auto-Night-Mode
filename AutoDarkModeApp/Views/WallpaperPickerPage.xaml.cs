@@ -82,7 +82,7 @@ public sealed partial class WallpaperPickerPage : Page
         monitors.AddRange(connected);
         monitors.AddRange(disconnected);
 
-        MonitorsComboBox.ItemsSource = monitors;
+        MonitorsComboBox.ItemsSource = connected.Count > 1 ? [new MonitorSettings { MonitorString = "AllMonitors".GetLocalized() }, .. monitors] : monitors;
         ViewModel.SelectMonitor = monitors.FirstOrDefault();
     }
 
@@ -98,9 +98,7 @@ public sealed partial class WallpaperPickerPage : Page
             try
             {
                 _builder.Load();
-                List<MonitorSettings> monitors = _builder.Config.WallpaperSwitch.Component.Monitors;
-                MonitorsComboBox.ItemsSource = monitors;
-                MonitorsComboBox.SelectedItem = monitors.FirstOrDefault();
+                LoadMonitors();
             }
             catch (Exception ex)
             {
