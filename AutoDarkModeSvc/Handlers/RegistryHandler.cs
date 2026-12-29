@@ -179,6 +179,12 @@ static class RegistryHandler
         key.SetValue("EnabledState", value, RegistryValueKind.DWord);
     }
 
+    internal static bool IsDesktopSpotlightActive()
+    {
+        using RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers");
+        return key?.GetValue("BackgroundType") is 3;
+    }
+
     /// <summary>
     /// Switches system applications theme
     /// </summary>
