@@ -15,8 +15,25 @@ public sealed partial class ConditionsPage : Page
     {
         ViewModel = App.GetService<ConditionsViewModel>();
         InitializeComponent();
+        Loaded += ConditionsPage_Loaded;
+        Unloaded += ConditionsPage_Unloaded;
 
         _ = BuildProcessListAsync();
+    }
+
+    private void ConditionsPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        ViewModel.StartLocationStatusMonitoring();
+    }
+
+    private void ConditionsPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        ViewModel.StopLocationStatusMonitoring();
+    }
+
+    private void CoordinatesTextBox_BeforeTextChanging(TextBox sender, TextBoxBeforeTextChangingEventArgs args)
+    {
+        args.Cancel = !CoordinateInputHelper.IsAllowedInput(args.NewText);
     }
 
     private async Task BuildProcessListAsync()

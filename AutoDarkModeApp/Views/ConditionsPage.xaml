@@ -11,6 +11,7 @@
     <Page.Resources>
         <!--  These are converters for different controls  -->
         <helpers:NullableBoolToBoolConverter x:Key="NullableBoolToBoolConverter" />
+        <helpers:EnumToIndexConverter x:Key="EnumToIndexConverter" />
     </Page.Resources>
 
     <ScrollViewer>
@@ -123,6 +124,94 @@
                         <CheckBox Content="{helpers:ResourceString Name=EnergySaverDarkMode}" IsChecked="{x:Bind ViewModel.EnergySaverDarkModeEnabled, Mode=TwoWay}" />
                     </controls:SettingsCard.Header>
                 </controls:SettingsCard>
+
+                <!--  Weather  -->
+                <controls:SettingsExpander Description="{helpers:ResourceString Name=WeatherCondition_Description}" HeaderIcon="{ui:FontIcon Glyph=&#xE753;}">
+                    <controls:SettingsExpander.Header>
+                        <CheckBox Content="{helpers:ResourceString Name=WeatherCondition}" IsChecked="{x:Bind ViewModel.WeatherEnabled, Mode=TwoWay}" />
+                    </controls:SettingsExpander.Header>
+                    <controls:SettingsExpander.Items>
+                        <controls:SettingsCard Header="{helpers:ResourceString Name=WeatherProvider}" IsEnabled="{x:Bind ViewModel.WeatherEnabled, Mode=OneWay}">
+                            <ComboBox MinWidth="{StaticResource ComboBoxThemeMinWidth}" SelectedIndex="{x:Bind ViewModel.SelectedWeatherProvider, Mode=TwoWay, Converter={StaticResource EnumToIndexConverter}}">
+                                <ComboBoxItem Content="{helpers:ResourceString Name=WeatherProvider_OpenMeteo}" />
+                                <ComboBoxItem Content="{helpers:ResourceString Name=WeatherProvider_Bing}" />
+                            </ComboBox>
+                        </controls:SettingsCard>
+                        <controls:SettingsCard Header="{helpers:ResourceString Name=WeatherInterval}" IsEnabled="{x:Bind ViewModel.WeatherEnabled, Mode=OneWay}">
+                            <NumberBox
+                                LargeChange="15"
+                                Maximum="720"
+                                Minimum="{x:Bind ViewModel.MinimumWeatherInterval}"
+                                SmallChange="5"
+                                SpinButtonPlacementMode="Inline"
+                                Value="{x:Bind ViewModel.WeatherInterval, Mode=TwoWay}" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard
+                            Description="{x:Bind ViewModel.WeatherDarkThresholdDescription, Mode=OneWay}"
+                            Header="{helpers:ResourceString Name=WeatherDarkThreshold}"
+                            IsEnabled="{x:Bind ViewModel.WeatherEnabled, Mode=OneWay}">
+                            <Slider
+                                MinWidth="200"
+                                Maximum="90"
+                                Minimum="5"
+                                SnapsTo="StepValues"
+                                StepFrequency="5"
+                                Value="{x:Bind ViewModel.WeatherDarkThreshold, Mode=TwoWay}" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard Header="{helpers:ResourceString Name=WeatherDaylight}" IsEnabled="{x:Bind ViewModel.WeatherEnabled, Mode=OneWay}">
+                            <TextBlock Text="{x:Bind ViewModel.WeatherDaylightDescription, Mode=OneWay}" TextWrapping="Wrap" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard
+                            Description="{helpers:ResourceString Name=WeatherLocation_FromAutoSwitch}"
+                            Header="{helpers:ResourceString Name=WeatherLocation}"
+                            IsEnabled="{x:Bind ViewModel.WeatherEnabled, Mode=OneWay}"
+                            Visibility="{x:Bind ViewModel.WeatherUsesAutoSwitchLocation, Mode=OneWay}" />
+                        <controls:SettingsCard
+                            Header="{helpers:ResourceString Name=WeatherLocation}"
+                            IsEnabled="{x:Bind ViewModel.WeatherEnabled, Mode=OneWay}"
+                            Visibility="{x:Bind ViewModel.WeatherLocationSettingsVisible, Mode=OneWay}">
+                            <ToggleSwitch
+                                IsOn="{x:Bind ViewModel.WeatherUseLocationService, Mode=TwoWay}"
+                                OffContent="{helpers:ResourceString Name=UseLocationService}"
+                                OnContent="{helpers:ResourceString Name=UseLocationService}" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard
+                            ContentAlignment="Left"
+                            IsEnabled="{x:Bind ViewModel.WeatherEnabled, Mode=OneWay}"
+                            Visibility="{x:Bind ViewModel.WeatherCoordinatesVisible, Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="24">
+                                <TextBox
+                                    MinWidth="120"
+                                    BeforeTextChanging="CoordinatesTextBox_BeforeTextChanging"
+                                    Header="{helpers:ResourceString Name=Latitude}"
+                                    InputScope="Number"
+                                    Text="{x:Bind ViewModel.WeatherLatValue, Mode=TwoWay}" />
+                                <TextBox
+                                    MinWidth="120"
+                                    BeforeTextChanging="CoordinatesTextBox_BeforeTextChanging"
+                                    Header="{helpers:ResourceString Name=Longitude}"
+                                    InputScope="Number"
+                                    Text="{x:Bind ViewModel.WeatherLonValue, Mode=TwoWay}" />
+                                <Button
+                                    VerticalAlignment="Bottom"
+                                    Command="{x:Bind ViewModel.SaveWeatherCoordinatesCommand}"
+                                    Content="{helpers:ResourceString Name=ApplyGeo}" />
+                            </StackPanel>
+                        </controls:SettingsCard>
+                    </controls:SettingsExpander.Items>
+                    <controls:SettingsExpander.ItemsFooter>
+                        <InfoBar
+                            Style="{StaticResource InfoBarInFooterStyle}"
+                            IsClosable="False"
+                            IsOpen="{x:Bind ViewModel.IsWeatherNoLocationAccessInfoBarOpen, Mode=OneWay}"
+                            Message="{helpers:ResourceString Name=Msg_LocPerm}"
+                            Severity="Warning">
+                            <InfoBar.ActionButton>
+                                <HyperlinkButton Content="{helpers:ResourceString Name=OpenWindowsSettings}" NavigateUri="ms-settings:privacy-location" />
+                            </InfoBar.ActionButton>
+                        </InfoBar>
+                    </controls:SettingsExpander.ItemsFooter>
+                </controls:SettingsExpander>
 
                 <!--  BatteryPowered  -->
                 <TextBlock

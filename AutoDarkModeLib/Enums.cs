@@ -66,6 +66,7 @@ public enum SwitchSource
     SystemUnlock,
     Api,
     SystemTimeChanged,
+    WeatherModule,
 }
 
 public enum DwmRefreshSource
@@ -85,7 +86,8 @@ public enum ThemeOverrideSource
     ForceFlag,
     BatteryStatus,
     EnergySaverStatus,
-    PostponeManager
+    PostponeManager,
+    Weather
 }
 
 public enum Governor
@@ -93,6 +95,18 @@ public enum Governor
     Default,
     NightLight,
     AmbientLight
+}
+
+public enum AmbientLightSource
+{
+    Sensor,
+    Webcam
+}
+
+public enum WeatherProvider
+{
+    OpenMeteo,
+    Bing
 }
 
 public enum SkipType
