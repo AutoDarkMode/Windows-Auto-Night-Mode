@@ -284,4 +284,7 @@
   <data name="ForOneHour" xml:space="preserve">
     <value>לשעה אחת</value>
   </data>
+  <data name="ForOneHour" xml:space="preserve">
+    <value>לשעה</value>
+  </data>
 </root>
