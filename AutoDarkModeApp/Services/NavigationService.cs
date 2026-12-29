@@ -36,7 +36,6 @@ public class NavigationService : INavigationService
     {
         _navigationView = navigationView;
         _navigationView.SelectionChanged += OnSelectionChanged;
-        _navigationView.DisplayModeChanged += DislplayModeChanged;
 
         _navigationView.PointerPressed += NavigationView_PointerPressed;
         _navigationView.KeyboardAccelerators.Add(BuildKeyboardAccelerator(VirtualKey.Left, VirtualKeyModifiers.Menu));
@@ -89,24 +88,6 @@ public class NavigationService : INavigationService
         {
             pageKey = "AutoDarkModeApp.ViewModels." + pageKey + "ViewModel";
             NavigateTo(pageKey);
-        }
-    }
-
-    private void DislplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)
-    {
-        if (args.DisplayMode == NavigationViewDisplayMode.Minimal)
-        {
-            foreach (var item in _breadcrumbItems)
-            {
-                item.BreadcrumbBarTextBlockPadding = new Thickness(48, 0, 0, 0);
-            }
-        }
-        else
-        {
-            foreach (var item in _breadcrumbItems)
-            {
-                item.BreadcrumbBarTextBlockPadding = new Thickness(0, 0, 0, 0);
-            }
         }
     }
 
