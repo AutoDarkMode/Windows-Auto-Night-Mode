@@ -24,6 +24,12 @@ public static class Address
     public const string PipePrefix = "admpipe";
     public const string PipeResponse = "_response";
     public static string PipeRequest { get; } = $"_request_{Environment.UserName.ToLower()}";
+    /// <summary>
+    /// Reverse request channel: served by the App, written to by the service. The service uses it to hand
+    /// a task to the App process (see Command.ApplyHcScheme), because a task executed inside the App is not
+    /// subject to the same system "Please Wait" screen as the same task executed inside the service.
+    /// </summary>
+    public static string PipeAppRequest { get; } = $"_app_request_{Environment.UserName.ToLower()}";
     public const string DefaultPort = "54345";
 }
 public static class Command
@@ -70,6 +76,15 @@ public static class Command
     /// </summary>
     [Includable]
     public const string NoForce = "--no-force";
+
+    /// <summary>
+    /// Asks the App to apply a High Contrast scheme inside its own process. Sent by the service on the
+    /// reverse channel (Address.PipeAppRequest), with the canonical scheme as additional parameter
+    /// (e.g. "--apply-hc-scheme HcBlack"). The App answers with "ok" if the scheme is active afterwards
+    /// and "no" if it did not apply it (High Contrast off, theme not in the list, apply failed).
+    /// </summary>
+    [Includable]
+    public const string ApplyHcScheme = "--apply-hc-scheme";
 
 
     /// <summary>

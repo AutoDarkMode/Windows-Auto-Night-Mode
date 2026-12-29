@@ -51,6 +51,7 @@ internal class ComponentManager
     private readonly ISwitchComponent CursorSwitch = new CursorSwitch();
     private readonly ISwitchComponent TouchKeyboardSwitch = new TouchKeyboardSwitch();
     private readonly ISwitchComponent TaskbarColorSwitch = new TaskbarColorSwitch();
+    private readonly ISwitchComponent HighContrastSwitch = new HighContrastSwitch();
 
     /// <summary>
     /// Instructs all components to refresh their settings objects by injecting a new settings object
@@ -67,6 +68,7 @@ internal class ComponentManager
         CursorSwitch?.RunUpdateSettingsState(Builder.Config.CursorSwitch);
         TouchKeyboardSwitch?.RunUpdateSettingsState(Builder.Config.TouchKeyboardSwitch);
         TaskbarColorSwitch?.RunUpdateSettingsState(Builder.Config.SystemSwitch);
+        HighContrastSwitch?.RunUpdateSettingsState(Builder.Config.HighContrastSwitch);
     }
 
     public void UpdateScriptSettings()
@@ -93,7 +95,8 @@ internal class ComponentManager
             TouchKeyboardSwitch,
             TaskbarColorSwitch,
             ColorizationSwitch,
-            CursorSwitch
+            CursorSwitch,
+            HighContrastSwitch
         ];
         UpdateSettings();
         UpdateScriptSettings();

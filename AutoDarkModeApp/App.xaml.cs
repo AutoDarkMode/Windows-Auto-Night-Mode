@@ -186,6 +186,10 @@ public partial class App : Application
 
             // NOTE: The MainWindow must be activated (i.e. made visible) in the ActivationService, not here in App.xaml.cs, because there are navigation events and adjustment of window position and size.
 
+            // The service asks this App to apply High Contrast schemes on the reverse command channel, so
+            // the switch is executed in a host that does not show the "Please Wait" screen for every apply.
+            AppCommandListener.Start();
+
         }
         catch (Exception ex)
         {

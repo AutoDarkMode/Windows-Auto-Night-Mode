@@ -18,7 +18,7 @@ internal static class HotkeyHandler
 
     public static Service Service { get; set; }
 
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", SetLastError = true)]
     private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
 
     [DllImport("user32.dll")]
@@ -141,7 +141,12 @@ internal static class HotkeyHandler
 
             Registered.Add(mappedHotkey);
 
-            Service.Invoke(new Action(() => RegisterHotKey(Service.Handle, 0, modifiers, keyCode)));
+            bool registered = (bool)Service.Invoke(new Func<bool>(() => RegisterHotKey(Service.Handle, 0, modifiers, keyCode)));
+            if (!registered)
+            {
+                Logger.Warn($"RegisterHotKey failed for hotkey {hotkeyString} (win32 error: {Marshal.GetLastWin32Error()})");
+                Registered.Remove(mappedHotkey);
+            }
         }
         catch (Exception ex)
         {
