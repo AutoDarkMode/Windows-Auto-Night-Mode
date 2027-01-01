@@ -138,6 +138,9 @@
   <data name="AdaptToSystem" xml:space="preserve">
     <value>Adapt to system</value>
   </data>
+  <data name="AllMonitors" xml:space="preserve">
+    <value>All monitors</value>
+  </data>
   <data name="AlwaysDark" xml:space="preserve">
     <value>Always dark</value>
   </data>

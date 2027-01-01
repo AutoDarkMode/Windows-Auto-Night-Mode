@@ -162,28 +162,39 @@ public partial class WallpaperPickerViewModel : ObservableRecipient
             }
             case WallpaperDisplayMode.PictureMM when SelectMonitor != null:
             {
-                var selectedMonitor = (MonitorSettings)SelectMonitor;
-                var configMonitorSetting = _builder.Config.WallpaperSwitch.Component.Monitors.Find(m => m.Id == selectedMonitor.Id);
-                if (configMonitorSetting == null)
+                var selectedMonitors = GetSelectedMonitors();
+                if (selectedMonitors.Count == 0)
                 {
                     return;
                 }
 
                 if (SelectWallpaperThemeMode == ApplicationTheme.Light)
                 {
-                    configMonitorSetting.LightThemeWallpaper = filePath;
-                    selectedMonitor.LightThemeWallpaper = filePath;
+                    selectedMonitors.ForEach(m => m.LightThemeWallpaper = filePath);
                     _builder.Config.WallpaperSwitch.Component.TypeLight = WallpaperType.Individual;
                 }
                 else
                 {
-                    configMonitorSetting.DarkThemeWallpaper = filePath;
-                    selectedMonitor.DarkThemeWallpaper = filePath;
+                    selectedMonitors.ForEach(m => m.DarkThemeWallpaper = filePath);
                     _builder.Config.WallpaperSwitch.Component.TypeDark = WallpaperType.Individual;
                 }
                 break;
             }
         }
+    }
+
+    private List<MonitorSettings> GetSelectedMonitors()
+    {
+        // The entry for all monitors has no ID
+        var id = (SelectMonitor as MonitorSettings)?.Id;
+        return _builder.Config.WallpaperSwitch.Component.Monitors.FindAll(m => id == null || m.Id == id);
+    }
+
+    // Returns null if the selected monitors have different wallpapers
+    private string? GetSelectedMonitorsWallpaper()
+    {
+        var wallpapers = GetSelectedMonitors().Select(m => SelectWallpaperThemeMode == ApplicationTheme.Light ? m.LightThemeWallpaper : m.DarkThemeWallpaper).Distinct().ToList();
+        return wallpapers.Count == 1 ? wallpapers[0] : null;
     }
 
     private void LoadSettings()
@@ -250,8 +261,7 @@ public partial class WallpaperPickerViewModel : ObservableRecipient
             }
             case WallpaperType.Individual when SelectMonitor != null:
             {
-                var monitorSettings = (MonitorSettings)SelectMonitor;
-                DisplayWallpaperPath = SelectWallpaperThemeMode == ApplicationTheme.Light ? monitorSettings.LightThemeWallpaper : monitorSettings.DarkThemeWallpaper;
+                DisplayWallpaperPath = GetSelectedMonitorsWallpaper();
                 DisplayWallpaperSource = !string.IsNullOrEmpty(DisplayWallpaperPath) ? new BitmapImage(new Uri(DisplayWallpaperPath)) : null;
                 break;
             }
@@ -385,8 +395,7 @@ public partial class WallpaperPickerViewModel : ObservableRecipient
 
         if (CurrentDisplayMode == WallpaperDisplayMode.PictureMM && value != null)
         {
-            MonitorSettings monitorSettings = (MonitorSettings)value;
-            DisplayWallpaperPath = SelectWallpaperThemeMode == ApplicationTheme.Light ? monitorSettings.LightThemeWallpaper : monitorSettings.DarkThemeWallpaper;
+            DisplayWallpaperPath = GetSelectedMonitorsWallpaper();
             DisplayWallpaperSource = !string.IsNullOrEmpty(DisplayWallpaperPath) ? new BitmapImage(new Uri(DisplayWallpaperPath)) : null;
         }
     }
